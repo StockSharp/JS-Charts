@@ -15,6 +15,7 @@ body {
     background: var(--t-header, #131820); border-bottom: 1px solid var(--t-border, #1e2633);
 }
 .demo-header .brand { font-weight: 700; font-size: 15px; color: var(--t-text-bright, #fff); }
+.demo-header h1.brand { margin: 0; }
 .demo-header .sub { color: var(--t-text-dim, #6b7a8d); font-size: 12px; }
 .demo-header .spacer { flex: 1; }
 .tbtn {
@@ -101,6 +102,7 @@ body.showcase { overflow: hidden; }
     background: var(--t-bg); display: flex; flex-direction: column; overflow: hidden;
 }
 .side-block { padding: 14px 16px; border-bottom: 1px solid var(--t-border); }
+.side-block a { color: var(--t-accent); }
 .side-block.grow { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .side-title {
     font-size: 11px; text-transform: uppercase; letter-spacing: .08em;

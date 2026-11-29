@@ -44,10 +44,12 @@ jobs:
       # lifecycle, …) are run locally on demand via `npm run test:browser`.
       - name: Stage site
         run: |
-          mkdir -p _site/demo _site/dist
+          mkdir -p _site/demo _site/dist _site/styles
           cp -r demo/. _site/demo/
           cp -r dist/. _site/dist/
-          printf '<!doctype html><meta http-equiv="refresh" content="0; url=demo/index.html">' > _site/index.html
+          cp styles/chart-ui.css _site/styles/
+          cp sitemap.xml _site/
+          printf '<!doctype html><meta http-equiv="refresh" content="0; url=demo/">' > _site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

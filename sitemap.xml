@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://stocksharp.github.io/JS-Charts/demo/</loc>
+  </url>
+  <url>
+    <loc>https://stocksharp.github.io/JS-Charts/demo/compare-lightweight-charts.html</loc>
+  </url>
+  <url>
+    <loc>https://stocksharp.github.io/JS-Charts/demo/orderflow.html</loc>
+  </url>
+  <url>
+    <loc>https://stocksharp.github.io/JS-Charts/demo/trading.html</loc>
+  </url>
+</urlset>
