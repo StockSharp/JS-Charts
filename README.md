@@ -15,8 +15,10 @@ them, checked against the C# StockSharp platform. That package is this engine's 
 runtime dependency, and it can be used on its own by anything that wants the numbers
 without a chart.
 
-[Live demo](https://stocksharp.github.io/JS-Charts/demo/) ·
-[Compare with Lightweight Charts](https://stocksharp.github.io/JS-Charts/demo/compare-lightweight-charts.html) ·
+[Financial charting demos](https://stocksharp.github.io/JS-Charts/demo/) ·
+[Lightweight Charts alternative](https://stocksharp.github.io/JS-Charts/demo/compare-lightweight-charts.html) ·
+[JavaScript footprint chart](https://stocksharp.github.io/JS-Charts/demo/orderflow.html) ·
+[Trading chart with order editing](https://stocksharp.github.io/JS-Charts/demo/trading.html) ·
 [StockSharp website](https://stocksharp.com/) ·
 [GitHub repository](https://github.com/StockSharp/JS-Charts) ·
 [Issue tracker](https://github.com/StockSharp/JS-Charts/issues)
