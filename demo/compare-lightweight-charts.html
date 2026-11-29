@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>StockSharp JS Charts vs Lightweight Charts</title>
+<meta name="description" content="Compare StockSharp JS Charts and TradingView Lightweight Charts for browser-based trading apps. See order editing, footprint, indicators, drawing tools, and layout saving." />
+<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+<link rel="stylesheet" href="./demo.css" />
+<style>
+  .comparison .demo-header { flex-wrap: wrap; }
+  .comparison .hub-intro p { color: var(--t-text); }
+  .comparison-demos { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 26px; }
+  .comparison-demos a { text-decoration: none; }
+  .comparison-scroll { overflow-x: auto; border: 1px solid var(--t-border); border-radius: 10px; }
+  .comparison-table { width: 100%; min-width: 610px; border-collapse: collapse; font-size: 14px; line-height: 1.55; }
+  .comparison-table th, .comparison-table td { padding: 12px 16px; text-align: left; vertical-align: top; }
+  .comparison-table thead { background: var(--t-panel); color: var(--t-text-bright); }
+  .comparison-table tbody tr { border-top: 1px solid var(--t-border); }
+  .comparison-table tbody th { width: 19%; color: var(--t-text-bright); }
+  .comparison-table td { width: 40.5%; }
+  .comparison-table a, .comparison-sources a { color: var(--t-accent); text-underline-offset: 3px; }
+  .comparison a:focus-visible, .comparison-scroll:focus-visible { outline: 2px solid var(--t-accent); outline-offset: 2px; }
+  .comparison-sources { margin-top: 16px; color: var(--t-text); font-size: 13px; line-height: 1.55; }
+  .comparison-scroll-hint { display: none; font-size: 13px; }
+  @media (max-width: 660px) {
+    .comparison .hub-main { padding-inline: 16px; }
+    .comparison-scroll-hint { display: block; }
+  }
+</style>
+</head>
+<body class="hub comparison">
+<header class="demo-header">
+  <a class="brand-link" href="./index.html">‹ JS Charts demos</a>
+  <span class="spacer"></span>
+  <a class="tbtn" href="https://github.com/StockSharp/JS-Charts">GitHub</a>
+</header>
+
+<main class="hub-main">
+  <section class="hub-intro" aria-labelledby="comparison-title">
+    <h1 id="comparison-title">StockSharp JS Charts vs TradingView Lightweight Charts</h1>
+    <p>StockSharp supplies ready-to-integrate components for a trading terminal. Lightweight Charts supplies a compact charting core and a plugin API for building your own interface.</p>
+  </section>
+
+  <nav class="comparison-demos" aria-label="StockSharp demos">
+    <a class="tbtn" href="./trading.html">Try trading from the chart</a>
+    <a class="tbtn" href="./orderflow.html">Try footprint and volume profile</a>
+  </nav>
+
+  <p class="comparison-scroll-hint">Scroll the table to see both libraries.</p>
+  <div class="comparison-scroll" role="region" aria-label="Feature comparison" tabindex="0">
+    <table class="comparison-table" aria-label="StockSharp JS Charts and Lightweight Charts features">
+      <thead>
+        <tr>
+          <th scope="col">Feature</th>
+          <th scope="col">StockSharp JS Charts</th>
+          <th scope="col">Lightweight Charts 5.3</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Trading from the chart</th>
+          <td>Order lines, drag-to-modify with rollback on rejection, execution markers, and positions with live P&amp;L. The host submits requests and handles execution.</td>
+          <td>Price lines, series markers, and primitives. The app supplies the order interaction and state handling.</td>
+        </tr>
+        <tr>
+          <th scope="row">Order flow</th>
+          <td>Footprint, volume profile, and TPO. Bid × Ask footprint takes volume at each price level from your data feed.</td>
+          <td>Custom series and plugins. The official examples include <a href="https://tradingview.github.io/lightweight-charts/plugin-examples/plugins/volume-profile/example/">Volume Profile</a>. Footprint can be added as an extension.</td>
+        </tr>
+        <tr>
+          <th scope="row">Indicators</th>
+          <td>A <a href="./terminal.html">picker and settings UI</a>, plus calculations from the companion <code>@stocksharp/indicators</code> package.</td>
+          <td>Plot indicator values as series. Calculations and a settings UI come from the app or an extension.</td>
+        </tr>
+        <tr>
+          <th scope="row">Drawings and layouts</th>
+          <td>Interactive drawing tools, undo and redo, and versioned layout snapshots. The host can supply storage.</td>
+          <td>Drawing plugins and examples are available. The app handles saving and restoring chart state.</td>
+        </tr>
+        <tr>
+          <th scope="row">History and linked charts</th>
+          <td>A <a href="./backfill.html">controller for paging history</a> from your data source, a trading session calendar, and tools for synchronizing crosshairs and visible ranges.</td>
+          <td>Visible-range events and a pane API. The app implements data paging and synchronizes separate chart instances.</td>
+        </tr>
+        <tr>
+          <th scope="row">License</th>
+          <td><a href="https://github.com/StockSharp/JS-Charts/blob/main/LICENSE">StockSharp terms</a>.</td>
+          <td><a href="https://github.com/tradingview/lightweight-charts#license">Apache 2.0 with TradingView attribution requirements</a>.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="comparison-sources">
+    Read the <a href="https://doc.stocksharp.com/en/topics/api/javascript_ui/charts">StockSharp Charts documentation</a>,
+    <a href="https://tradingview.github.io/lightweight-charts/docs/product-comparison">Lightweight Charts product comparison</a>, and
+    <a href="https://tradingview.github.io/lightweight-charts/plugins">Lightweight Charts plugin catalog</a>.
+  </p>
+</main>
+
+<script>
+(function () {
+    var dark = !window.matchMedia || !window.matchMedia('(prefers-color-scheme: light)').matches;
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+})();
+</script>
+</body>
+</html>

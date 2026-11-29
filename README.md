@@ -15,12 +15,13 @@ them, checked against the C# StockSharp platform. That package is this engine's 
 runtime dependency, and it can be used on its own by anything that wants the numbers
 without a chart.
 
-![StockSharp JS Trading Charts terminal — candlesticks with Bollinger Bands, an Ichimoku cloud, Fractals, a moving average and an RSI sub-pane](sample.png)
-
 [Live demo](https://stocksharp.github.io/JS-Charts/demo/) ·
+[Compare with Lightweight Charts](https://stocksharp.github.io/JS-Charts/demo/compare-lightweight-charts.html) ·
 [StockSharp website](https://stocksharp.com/) ·
 [GitHub repository](https://github.com/StockSharp/JS-Charts) ·
 [Issue tracker](https://github.com/StockSharp/JS-Charts/issues)
+
+![StockSharp JS Trading Charts terminal — candlesticks with Bollinger Bands, an Ichimoku cloud, Fractals, a moving average and an RSI sub-pane](sample.png)
 
 ## Screenshots
 
