@@ -1571,7 +1571,10 @@ class ChartImpl implements IChartApi {
         const existing = this.markerPrimitives.get(series);
         if (existing !== undefined) return existing;
         const primitive = new SeriesMarkersPrimitive({
-            series,
+            createPriceToCoordinate: () => {
+                const bounds = this.priceBoundsForCoordinates(series.priceScaleId(), series.pane);
+                return bounds === null ? null : (price) => this.valueToY(price, bounds, series);
+            },
             pointAtTime: (time) => series.renderStore().pointAtTime(time),
             priceValue: (point) => this.seriesPriceValue(series, point as AnyPoint),
         });
@@ -2657,6 +2660,15 @@ class ChartImpl implements IChartApi {
         }
         return undefined;
     }
+    private priceBoundsForCoordinates(scaleId: string, pane: PaneModel<Series> | null): ScaleBounds | null {
+        const target = pane ?? this.model.mainPane;
+        const rect = this.paneRect(target);
+        if (rect === undefined) return null;
+        this.activatePane(target, rect);
+        const bounds = this.priceBounds(scaleId, target);
+        return Number.isFinite(bounds.min) && Number.isFinite(bounds.max) ? bounds : null;
+    }
+
     // Public price ↔ pixel for the named price scale ('right' default,
     // 'left' for the equity overlay). Used by external order overlays.
     priceToY(
@@ -2665,13 +2677,8 @@ class ChartImpl implements IChartApi {
         pane: PaneModel<Series> | null = null,
         series?: Series,
     ): number | null {
-        const target = pane ?? this.model.mainPane;
-        const rect = this.paneRect(target);
-        if (rect === undefined) return null;
-        this.activatePane(target, rect);
-        const b = this.priceBounds(scaleId, target);
-        if (!Number.isFinite(b.min) || !Number.isFinite(b.max)) return null;
-        return this.valueToY(price, b, series);
+        const bounds = this.priceBoundsForCoordinates(scaleId, pane);
+        return bounds === null ? null : this.valueToY(price, bounds, series);
     }
     yToPrice(
         y: number,
@@ -2679,13 +2686,8 @@ class ChartImpl implements IChartApi {
         pane: PaneModel<Series> | null = null,
         series?: Series,
     ): number | null {
-        const target = pane ?? this.model.mainPane;
-        const rect = this.paneRect(target);
-        if (rect === undefined) return null;
-        this.activatePane(target, rect);
-        const b = this.priceBounds(scaleId, target);
-        if (!Number.isFinite(b.min) || !Number.isFinite(b.max)) return null;
-        return this.yToValue(y, b, series);
+        const bounds = this.priceBoundsForCoordinates(scaleId, pane);
+        return bounds === null ? null : this.yToValue(y, bounds, series);
     }
 
     // ---- drawing ----------------------------------------------------

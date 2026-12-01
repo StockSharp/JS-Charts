@@ -51,6 +51,21 @@ describe('SeriesStore', () => {
         assert.equal(store.nearest(46).time, 50);
     });
 
+    it('replaces a large history in the existing backing array', () => {
+        const store = new SeriesStore();
+        store.replace([{ time: 0 }]);
+        const values = store.values;
+        const points = Array.from({ length: 200_000 }, (_, index) => ({ time: 200_000 - index }));
+
+        const change = store.replace(points);
+
+        assert.equal(store.values, values);
+        assert.equal(change.added, points.length);
+        assert.equal(change.removed, 1);
+        assert.equal(store.first.time, 1);
+        assert.equal(store.last.time, 200_000);
+    });
+
     it('finds a narrow window without scanning the full history', () => {
         let timeReads = 0;
         const points = Array.from({ length: 100_000 }, (_, index) => {

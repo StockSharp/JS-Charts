@@ -48,7 +48,7 @@ function markerOps(position, price) {
     const { toY } = scale(88, 122);
     const bar = { time: 5, open: price, high: price, low: price, close: price, value: price };
     const primitive = new SeriesMarkersPrimitive({
-        series: { priceToCoordinate: toY, priceScaleId: () => 'right' },
+        createPriceToCoordinate: () => toY,
         pointAtTime: (time) => (time === bar.time ? bar : null),
         priceValue: (point) => point.close,
     });

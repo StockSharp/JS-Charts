@@ -44,7 +44,8 @@ export class SeriesStore<TValue extends TimedValue> {
     replace(points: ReadonlyArray<TValue>): DataChangeSet {
         const previous = this.items.length;
         const ordered = points.slice().sort((a, b) => a.time - b.time);
-        this.items.splice(0, previous, ...ordered);
+        this.items.length = 0;
+        for (const point of ordered) this.items.push(point);
         return this.change(ordered.length === 0 ? 'clear' : 'replace', 0, Math.max(0, ordered.length - 1), ordered.length, previous);
     }
 
