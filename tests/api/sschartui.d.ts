@@ -2639,9 +2639,38 @@ export declare const BuiltInDrawingType: Readonly<{
     readonly Text: 'text';
     readonly Note: 'note';
     readonly FibonacciRetracement: 'fibonacci-retracement';
+    readonly FibonacciSkewedRetracement: 'fibonacci-skewed-retracement';
     readonly Measure: 'measure';
     readonly LongPosition: 'long-position';
     readonly ShortPosition: 'short-position';
+    readonly Polyline: 'polyline';
+    readonly ExtendedLine: 'extended-line';
+    readonly CrossLine: 'cross-line';
+    readonly AngleLine: 'angle-line';
+    readonly ParallelChannel: 'parallel-channel';
+    readonly FlatChannel: 'flat-channel';
+    readonly DisjointChannel: 'disjoint-channel';
+    readonly AndrewsPitchfork: 'andrews-pitchfork';
+    readonly SchiffPitchfork: 'schiff-pitchfork';
+    readonly ModifiedSchiffPitchfork: 'modified-schiff-pitchfork';
+    readonly InsidePitchfork: 'inside-pitchfork';
+    readonly ElliottImpulse: 'elliott-impulse';
+    readonly ElliottCorrection: 'elliott-correction';
+    readonly ElliottTriangle: 'elliott-triangle';
+    readonly ElliottDoubleCombo: 'elliott-double-combo';
+    readonly ElliottTripleCombo: 'elliott-triple-combo';
+    readonly HarmonicXABCD: 'harmonic-xabcd';
+    readonly HarmonicABCD: 'harmonic-abcd';
+    readonly Arc: 'arc';
+    readonly FibonacciExtension: 'fibonacci-extension';
+    readonly FibonacciTimeZone: 'fibonacci-time-zone';
+    readonly FibonacciArcs: 'fibonacci-arcs';
+    readonly FibonacciCircles: 'fibonacci-circles';
+    readonly FibonacciWedge: 'fibonacci-wedge';
+    readonly Pitchfan: 'pitchfan';
+    readonly Sector: 'sector';
+    readonly CyclicLine: 'cyclic-line';
+    readonly CyclicArc: 'cyclic-arc';
 }>;
 export type BuiltInDrawingType = typeof BuiltInDrawingType[keyof typeof BuiltInDrawingType];
 export interface LineDrawingOptions extends DrawingOptions {
@@ -2691,6 +2720,24 @@ export interface TextDrawingOptions extends DrawingOptions {
 }
 export declare const builtInShapeDrawingDefinitions: readonly [DrawingDefinition<RectangleDrawingOptions>, DrawingDefinition<TextDrawingOptions>, DrawingDefinition<TextDrawingOptions>];
 export declare function registerBuiltInShapeDrawings(registry: DrawingDefinitionRegistry): void;
+
+// Public API module: drawings/built-in-technical-drawings.d.ts
+import { type LineDrawingOptions } from './built-in-line-drawings.js';
+import type { DrawingDefinition, DrawingDefinitionRegistry } from './drawing-registry.js';
+export interface TechnicalDrawingOptions extends LineDrawingOptions {
+    readonly fillColor: string;
+    readonly labelsVisible: boolean;
+    readonly fontSize: number;
+}
+export interface ProjectionDrawingOptions extends TechnicalDrawingOptions {
+    readonly levels: readonly number[];
+}
+export interface ElliottDrawingOptions extends TechnicalDrawingOptions {
+    /** Hide the zero when this wave shares a pivot with the previous wave. */
+    readonly originVisible: boolean;
+}
+export declare const builtInTechnicalDrawingDefinitions: readonly DrawingDefinition<TechnicalDrawingOptions>[];
+export declare function registerBuiltInTechnicalDrawings(registry: DrawingDefinitionRegistry): void;
 
 // Public API module: drawings/drawing-controller.d.ts
 import type { IChartApi, ICommandStack } from '../core/chart-api.js';
@@ -2938,6 +2985,7 @@ export * from './built-in-line-drawings.js';
 export * from './built-in-shape-drawings.js';
 export * from './built-in-analysis-drawings.js';
 export * from './built-in-position-drawings.js';
+export * from './built-in-technical-drawings.js';
 
 // Public API module: drawings/interactive-drawing-primitive.d.ts
 import type { AutoscaleInfo, HitTestContext, IChartPrimitive, LogicalRange, PrimitiveAttachedContext, PrimitiveHit, PrimitiveInteractionEvent, PrimitivePaneView, PrimitiveRect, PrimitiveTheme } from '../core/chart-api.js';

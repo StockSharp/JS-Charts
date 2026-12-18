@@ -1,4 +1,5 @@
 import type { LineStyleValue } from '../core/chart-api.js';
+import { clipParametric, type Segment } from './drawing-geometry.js';
 import { lineDash, pointSegmentDistance } from '../primitives/drawing-utils.js';
 import type { DrawingInstance, DrawingOptions } from './drawing-model.js';
 import {
@@ -23,9 +24,38 @@ export const BuiltInDrawingType = Object.freeze({
     Text: 'text',
     Note: 'note',
     FibonacciRetracement: 'fibonacci-retracement',
+    FibonacciSkewedRetracement: 'fibonacci-skewed-retracement',
     Measure: 'measure',
     LongPosition: 'long-position',
     ShortPosition: 'short-position',
+    Polyline: 'polyline',
+    ExtendedLine: 'extended-line',
+    CrossLine: 'cross-line',
+    AngleLine: 'angle-line',
+    ParallelChannel: 'parallel-channel',
+    FlatChannel: 'flat-channel',
+    DisjointChannel: 'disjoint-channel',
+    AndrewsPitchfork: 'andrews-pitchfork',
+    SchiffPitchfork: 'schiff-pitchfork',
+    ModifiedSchiffPitchfork: 'modified-schiff-pitchfork',
+    InsidePitchfork: 'inside-pitchfork',
+    ElliottImpulse: 'elliott-impulse',
+    ElliottCorrection: 'elliott-correction',
+    ElliottTriangle: 'elliott-triangle',
+    ElliottDoubleCombo: 'elliott-double-combo',
+    ElliottTripleCombo: 'elliott-triple-combo',
+    HarmonicXABCD: 'harmonic-xabcd',
+    HarmonicABCD: 'harmonic-abcd',
+    Arc: 'arc',
+    FibonacciExtension: 'fibonacci-extension',
+    FibonacciTimeZone: 'fibonacci-time-zone',
+    FibonacciArcs: 'fibonacci-arcs',
+    FibonacciCircles: 'fibonacci-circles',
+    FibonacciWedge: 'fibonacci-wedge',
+    Pitchfan: 'pitchfan',
+    Sector: 'sector',
+    CyclicLine: 'cyclic-line',
+    CyclicArc: 'cyclic-arc',
 } as const);
 export type BuiltInDrawingType = typeof BuiltInDrawingType[keyof typeof BuiltInDrawingType];
 
@@ -33,11 +63,6 @@ export interface LineDrawingOptions extends DrawingOptions {
     readonly color: string;
     readonly lineWidth: number;
     readonly lineStyle: LineStyleValue;
-}
-
-interface Segment {
-    readonly start: DrawingScreenPoint;
-    readonly end: DrawingScreenPoint;
 }
 
 type SegmentResolver = (context: DrawingPrimitiveGeometryContext) => Segment | null;
@@ -152,41 +177,4 @@ function lineVisual(resolve: SegmentResolver): DrawingPrimitiveVisual {
             return (instance.options as LineDrawingOptions).color;
         },
     });
-}
-
-/** Liang-Barsky clipping for a segment or ray expressed by its t interval. */
-function clipParametric(
-    start: DrawingScreenPoint,
-    end: DrawingScreenPoint,
-    plot: Readonly<{ x: number; y: number; width: number; height: number }>,
-    minimum: number,
-    maximum: number,
-): Segment | null {
-    const dx = end.x - start.x;
-    const dy = end.y - start.y;
-    if (dx === 0 && dy === 0) return contains(plot, start) ? { start, end } : null;
-    let from = minimum;
-    let to = maximum;
-    const constrain = (origin: number, delta: number, low: number, high: number): boolean => {
-        if (delta === 0) return origin >= low && origin <= high;
-        const first = (low - origin) / delta;
-        const second = (high - origin) / delta;
-        from = Math.max(from, Math.min(first, second));
-        to = Math.min(to, Math.max(first, second));
-        return from <= to;
-    };
-    if (!constrain(start.x, dx, plot.x, plot.x + plot.width)
-        || !constrain(start.y, dy, plot.y, plot.y + plot.height)) return null;
-    return Object.freeze({
-        start: Object.freeze({ x: start.x + dx * from, y: start.y + dy * from }),
-        end: Object.freeze({ x: start.x + dx * to, y: start.y + dy * to }),
-    });
-}
-
-function contains(
-    plot: Readonly<{ x: number; y: number; width: number; height: number }>,
-    point: DrawingScreenPoint,
-): boolean {
-    return point.x >= plot.x && point.x <= plot.x + plot.width
-        && point.y >= plot.y && point.y <= plot.y + plot.height;
 }
