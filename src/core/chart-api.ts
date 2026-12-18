@@ -463,6 +463,7 @@ class Series extends SeriesModel<AnyPoint> implements ISeriesApi<AnyPoint, Serie
     get affectsTimeScale(): boolean { return this.definition.affectsTimeScale !== false; }
     get visible(): boolean { return this.opts.visible !== false; }
     get sourcePoints(): readonly AnyPoint[] { return this.values; }
+    get denseTimeStep(): number { return this.renderStore().denseTimeStep; }
     get points(): readonly AnyPoint[] {
         return this.definition.dataProcessor !== undefined
             || this.incrementalProcessor !== null

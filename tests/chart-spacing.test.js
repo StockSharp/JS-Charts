@@ -2,8 +2,39 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 
 const { calculateBarStepPx } = require('../src/series-spacing.js');
+const { SeriesStore } = require('../src/core/model/series-store.js');
 
 describe('chart bar spacing', () => {
+    it('reuses spacing across view changes and price updates but invalidates changed timestamps', () => {
+        const store = new SeriesStore();
+        let reads = 0;
+        store.replace(Array.from({ length: 1000 }, (_, i) => ({ get time() { reads++; return i * 60; } })));
+        const series = [{ get denseTimeStep() { return store.denseTimeStep; }, get points() { return store.values; } }];
+        assert.equal(calculateBarStepPx(series, 600, 1000), 100);
+        reads = 0;
+        assert.equal(calculateBarStepPx(series, 1200, 1000), 50);
+        store.update({ time: 999 * 60, value: 42 });
+        assert.equal(calculateBarStepPx(series, 1200, 1000), 50);
+        assert.ok(reads < 5);
+        store.replace([{ time: 0 }, { time: 90 }, { time: 180 }]);
+        assert.equal(store.denseTimeStep, 90);
+        store.replaceTail(2, 1, [{ time: 110 }]);
+        assert.equal(store.denseTimeStep, 20);
+        store.pop();
+        assert.equal(store.denseTimeStep, 90);
+        store.update({ time: 120 });
+        assert.equal(store.denseTimeStep, 30);
+        store.prepend([{ time: -10 }]);
+        assert.equal(store.denseTimeStep, 10);
+        store.replace([]);
+        assert.equal(calculateBarStepPx(series, 1200, 1000), 6);
+    });
+
+    it('keeps the original percentile when the first nonuniform delta arrives late', () => {
+        const points = Array.from({ length: 30 }, (_, i) => ({ time: i * 60 }));
+        points.push({ time: 1741 }, { time: 1801 });
+        assert.equal(calculateBarStepPx([{ points }], 600, 100), 10);
+    });
     it('uses dense candles instead of a sparse Fractals overlay', () => {
         const candles = Array.from({ length: 181 }, (_, i) => ({ time: i * 60 }));
         const fractals = [0, 30, 60, 90, 120, 180].map(i => ({ time: i * 60 }));

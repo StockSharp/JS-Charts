@@ -1,5 +1,6 @@
 export interface TimedSeriesLike {
     readonly affectsTimeScale?: boolean;
+    readonly denseTimeStep?: number;
     points: ReadonlyArray<{ time: number }>;
 }
 
@@ -17,11 +18,8 @@ export function calculateBarStepPx(
 
     let densest = Infinity;
     for (const item of series) {
-        if (item.affectsTimeScale === false || item.points.length < 2) continue;
-        const first = item.points[0].time;
-        const last = item.points[item.points.length - 1].time;
-        if (!Number.isFinite(first) || !Number.isFinite(last)) continue;
-        const timeStep = denseStep(item.points, last, first);
+        if (item.affectsTimeScale === false) continue;
+        const timeStep = item.denseTimeStep ?? denseStep(item.points);
         const pixels = (timeStep / visibleTimeSpan) * plotWidth;
         if (Number.isFinite(pixels) && pixels > 0) densest = Math.min(densest, pixels);
     }
@@ -38,13 +36,22 @@ export function calculateBarStepPx(
  * to the default Continuous mode. A low percentile rather than the strict minimum, so one
  * duplicated or out-of-order timestamp cannot collapse the whole estimate.
  */
-function denseStep(points: readonly { time: number }[], last: number, first: number): number {
-    const deltas: number[] = [];
+export function denseStep(points: readonly { time: number }[]): number {
+    if (points.length < 2) return NaN;
+    const first = points[0].time, last = points[points.length - 1].time;
+    if (!Number.isFinite(first) || !Number.isFinite(last)) return NaN;
+    // Regular bars need no temporary array, even for a million-point history.
+    let step = 0, count = 0;
+    let deltas: number[] | undefined;
     for (let i = 1; i < points.length; i += 1) {
         const delta = points[i].time - points[i - 1].time;
-        if (Number.isFinite(delta) && delta > 0) deltas.push(delta);
+        if (!Number.isFinite(delta) || delta <= 0) continue;
+        if (count === 0) step = delta;
+        if (!deltas && delta !== step) deltas = new Array<number>(count).fill(step);
+        deltas?.push(delta);
+        count++;
     }
-    if (deltas.length === 0) return (last - first) / Math.max(1, points.length - 1);
+    if (!deltas) return count ? step : (last - first) / (points.length - 1);
     deltas.sort((left, right) => left - right);
     return deltas[Math.min(deltas.length - 1, Math.floor(deltas.length * 0.1))];
 }

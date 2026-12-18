@@ -1,4 +1,5 @@
 import type { DataChangeKind, DataChangeSet } from './data-change-set.js';
+import { denseStep } from '../../series-spacing.js';
 
 export interface TimedValue {
     time: number;
@@ -34,6 +35,10 @@ export interface IndexedData<TValue> {
 export class SeriesStore<TValue extends TimedValue> {
     private readonly items: TValue[] = [];
     private currentVersion = 0;
+    private cachedTimeStep?: number;
+
+    /** Independent of zoom, viewport and same-time price replacements. */
+    get denseTimeStep(): number { return this.cachedTimeStep ??= denseStep(this.items); }
 
     get version(): number { return this.currentVersion; }
     get length(): number { return this.items.length; }
@@ -58,7 +63,7 @@ export class SeriesStore<TValue extends TimedValue> {
         if (Number.isFinite(point.time) && Number.isFinite(last.time)) {
             if (point.time === last.time) {
                 this.items[this.items.length - 1] = point;
-                return this.change('update', this.items.length - 1, this.items.length - 1, 1, 1);
+                return this.change('update', this.items.length - 1, this.items.length - 1, 1, 1, false);
             }
             if (point.time < last.time) return null;
         } else {
@@ -220,7 +225,9 @@ export class SeriesStore<TValue extends TimedValue> {
         toIndex: number,
         added: number,
         removed: number,
+        timestampsChanged = true,
     ): DataChangeSet {
+        if (timestampsChanged) this.cachedTimeStep = undefined;
         this.currentVersion++;
         return { kind, version: this.currentVersion, fromIndex, toIndex, added, removed };
     }

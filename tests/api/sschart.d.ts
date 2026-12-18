@@ -709,6 +709,9 @@ export interface IndexedData<TValue> {
 export declare class SeriesStore<TValue extends TimedValue> {
     private readonly items;
     private currentVersion;
+    private cachedTimeStep?;
+    /** Independent of zoom, viewport and same-time price replacements. */
+    get denseTimeStep(): number;
     get version(): number;
     get length(): number;
     get values(): readonly TValue[];
