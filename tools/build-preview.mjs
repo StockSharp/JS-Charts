@@ -35,7 +35,6 @@ const assets = new Map([
     ['chart-app.js', read('dist/chart-app.js')],
     ['chart-examples.js', read('dist/chart-examples.js')],
     ['sample-data.js', read('demo/sample-data.js')],
-    ['demo-fullscreen.js', read('demo/demo-fullscreen.js')],
     ['demo-shared.js', read('demo/demo-shared.js')],
     ['demo-orderflow.js', read('demo/demo-orderflow.js')],
     ['demo-trading.js', read('demo/demo-trading.js')],
@@ -53,7 +52,7 @@ const assets = new Map([
     ['trading-controls.css', read('styles/trading-controls.css', controls)],
     ['board.css', read('demo/demo.css', controls)],
     ['preview-controls.css', read('demo/preview-controls.css')],
-    ['i18n.js', read('demo/i18n.js', controls)],
+    ['i18n.js', read('demo/i18n.js', controls) + '\n' + read('demo/preview-i18n.js')],
     ['load.js', read('demo/load.js', controls)],
     ['board.js', read('demo/demo.js', controls).replace("new URLSearchParams(location.search).get('renderer');",
         "new URLSearchParams(location.search).get('renderer') ?? 'auto';")],
@@ -72,6 +71,8 @@ publish('assets/favicon.svg', read('demo/favicon.svg'));
 
 function page(path, html, title) {
     const prepared = html
+        .replace(/<script src="[^"]*i18n\.js"><\/script>/g, '')
+        .replace(/<script src="[^"]*chart-examples\.js">/, '<script src="./i18n.js"></script>\n$&')
         .replace('<html ', '<html data-preview="/" ')
         .replace(/<title>.*?<\/title>/, '<title>' + title + ' | StockSharp</title>')
         .replace('<head>', '<head>\n<meta name="robots" content="noindex,nofollow,noarchive">')
@@ -84,15 +85,36 @@ function page(path, html, title) {
         .replaceAll('data-bs-theme="dark"', 'data-bs-theme="light"');
     publish(path + 'index.html', prepared);
 }
-const chart = read('demo/terminal.html');
-const performance = read('demo/performance.html');
+// The combined preview supplies TradingControls to the demos. Production chart
+// bundles and standalone engine examples do not depend on the trading package.
+function withToolbar(html) {
+    const chartUi = html.includes('sschartui.js') ? '' : '<script src="./sschartui.js"></script>';
+    const result = html
+        .replace('<body ', '<body data-chart-widget ')
+        .replace('<link rel="stylesheet" href="./workspace.css" />',
+            '<link rel="stylesheet" href="./theme.css"><link rel="stylesheet" href="./trading-controls.css">'
+            + '<link rel="stylesheet" href="./workspace.css"><link rel="stylesheet" href="./preview-controls.css">')
+        .replace(/<button id="fullscreenBtn".*?<\/button>/, '')
+        .replace('<script src="./demo-fullscreen.js"></script>', chartUi
+            + '<script src="./sstradingcontrols.js"></script><script src="./board.js"></script>');
+    if (!result.includes('data-chart-widget') || !result.includes('board.js') || result.includes('id="fullscreenBtn"'))
+        throw new Error('Chart toolbar could not replace the standalone host');
+    return result;
+}
+
+const chart = withToolbar(read('demo/terminal.html'))
+    .replace('<body data-chart-widget ', '<body data-chart-widget data-showcase ')
+    .replace(/<label class="work-picker price-type">[\s\S]*?(?=<button id="realtimeBtn")/, '')
+    .replace('<div class="chart-legend" id="chartLegend"></div>', '')
+    .replace(/<!-- indicator picker[\s\S]*?(?=<!-- Indicators load)/, '');
+const performance = withToolbar(read('demo/performance.html'));
 const load = '/load/?rate=200&amp;book=1&amp;auto=1';
-page('', chart.replace('<body class="terminal workbench">', '<body class="terminal workbench" data-showcase>'), 'Chart');
+page('', chart, 'Chart');
 page('performance/', performance.replace(/(<nav aria-label="Test scenario">[\s\S]*?)<\/nav>/,
     '$1<a class="feed-link" href="' + load + '">Trade feed</a></nav>'), 'Performance');
-page('orderflow/', read('demo/orderflow.html'), 'Order flow');
-page('backfill/', read('demo/backfill.html'), 'History backfill');
-page('orders/', read('demo/trading.html'), 'Order editing');
+page('orderflow/', withToolbar(read('demo/orderflow.html')), 'Order flow');
+page('backfill/', withToolbar(read('demo/backfill.html')), 'History backfill');
+page('orders/', withToolbar(read('demo/trading.html')), 'Order editing');
 
 function board(file, feed) {
     const html = read('demo/' + file + '.html', controls);

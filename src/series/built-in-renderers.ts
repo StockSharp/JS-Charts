@@ -216,8 +216,12 @@ function drawPointFigure(c: Context, batch?: SeriesBatch): void {
         : c.barSpacing;
     const boxPixels = Math.abs(c.priceToCoordinate(c.priceRange.min + box)
         - c.priceToCoordinate(c.priceRange.min));
-    const radius = Math.max(2, Math.min(width * 0.4, boxPixels * 0.45));
-    if (!batch) ctx.lineWidth = 1.5;
+    // Include the outline in the cell size so neighbouring rings stay separate.
+    // Use the same dimensions for canvas strokes and the GPU's annulus.
+    const diameter = Math.min(width * 0.84, boxPixels * 0.9);
+    const stroke = Math.min(2.5, Math.max(1.25, diameter * 0.1));
+    const radius = Math.max(1, (diameter - stroke) / 2);
+    if (!batch) ctx.lineWidth = stroke;
     for (const point of c.data) {
         if (![point.open, point.high, point.low, point.close].every(Number.isFinite)) continue;
         const center = c.timeToCoordinate(point.time);
@@ -231,9 +235,9 @@ function drawPointFigure(c: Context, batch?: SeriesBatch): void {
             const y = c.priceToCoordinate(value + box / 2);
             if (batch) {
                 if (rising) {
-                    batch.line(center - radius, y - radius, center + radius, y + radius, 1.5, color);
-                    batch.line(center + radius, y - radius, center - radius, y + radius, 1.5, color);
-                } else batch.circle(center, y, radius + 0.75, color, radius - 0.75);
+                    batch.line(center - radius, y - radius, center + radius, y + radius, stroke, color);
+                    batch.line(center + radius, y - radius, center - radius, y + radius, stroke, color);
+                } else batch.circle(center, y, radius + stroke / 2, color, radius - stroke / 2);
                 continue;
             }
             ctx.beginPath();

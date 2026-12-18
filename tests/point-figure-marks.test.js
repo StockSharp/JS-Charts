@@ -6,12 +6,12 @@ const { cpSync, existsSync, mkdirSync, rmSync } = require('node:fs');
 const { join } = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const { createChart, LineSeries } = require('../src/index.js');
+const { createChart, LineSeries, PointFigureSeries, TimeScaleMode } = require('../src/index.js');
 const { createHeadlessDom } = require('./headless-dom.js');
 const { createRecordingContext } = require('./render/recording-context.js');
 const { CanvasRenderTarget2D } = require('../src/core/render/canvas-render-target.js');
 const { SeriesMarkersPrimitive } = require('../src/core/primitives/series-markers-primitive.js');
-const { builtInSeriesDefinitions } = require('../src/series/built-in-renderers.js');
+const { appendBuiltInSeries, builtInSeriesDefinitions } = require('../src/series/built-in-renderers.js');
 
 let dom = null;
 
@@ -94,6 +94,34 @@ function mountRecording(options) {
 }
 
 describe('Point & Figure column marks', () => {
+    it('sizes the outline inside the cell on both render paths', () => {
+        const { renderer } = builtInSeriesDefinitions.find(d => d.type === 'PointFigure');
+        const column = { time: 0, open: 102, high: 102, low: 100, close: 100 };
+        const sizes = [];
+        for (const height of [9, 30]) {
+            const { ctx, ops } = createRecordingContext();
+            const context = {
+                target: ctx, data: [column], allData: [column], options: {},
+                priceRange: { min: 100, max: 102 }, metadata: { box: 1 },
+                barSpacing: 96, timeToCoordinate: () => 50,
+                priceToCoordinate: price => (102 - price) * height,
+            };
+            renderer.draw(context);
+            const arcs = ops.filter(op => op.startsWith('arc('));
+            assert.equal(arcs.length, 2);
+            const r = Number(arcs[0].slice(4, -1).split(', ')[2]);
+            sizes.push(r);
+            assert.ok(r * 2 + ctx.lineWidth < height);
+            const rings = [];
+            assert.ok(appendBuiltInSeries(renderer, context, { count: 0, circle: (...args) => rings.push(args) }));
+            assert.equal(rings.length, 2);
+            const [, , outer, , inner] = rings[0];
+            assert.ok(outer * 2 < height && inner > 0);
+            assert.ok(Math.abs((inner + outer) / 2 - r) < 0.01);
+        }
+        assert.ok(sizes[1] > sizes[0] * 2);
+    });
+
     it('keeps every mark inside the [low, high] the same definition reports to autoscale', () => {
         const definition = builtInSeriesDefinitions.find((d) => d.type === 'PointFigure');
         assert.ok(definition, 'PointFigure definition must exist');
@@ -139,6 +167,74 @@ describe('Point & Figure column marks', () => {
 
         assert.equal(centres.length, (column.high - column.low) / box,
             'a column of N boxes draws N marks, not N+1');
+    });
+});
+
+describe('Point & Figure zoom', () => {
+    const bars = Array.from({ length: 60 }, (_, i) => {
+        const close = i % 2 ? 104 : 100;
+        return { time: 5000 + i * 60, open: close, high: close, low: close, close };
+    });
+    const pitch = axis => axis.logicalToCoordinate(1) - axis.logicalToCoordinate(0);
+    const overlay = () => dom.host.children[0].children.find(node => node.dataset.sschartLayer === 'overlay');
+    const zoom = (clientX, deltaY) => overlay().dispatchEvent({ type: 'wheel', clientX, deltaY, preventDefault() {} });
+
+    for (const mode of [TimeScaleMode.Continuous, TimeScaleMode.Ordinal]) {
+        it('scales both axes around the pointer and fits distant orders again in ' + mode, () => {
+            const { chart } = mountRecording({ timeScale: { mode } });
+            const series = chart.addSeries(PointFigureSeries, { boxSize: 1, reversal: 2 });
+            series.setData(bars);
+            chart.attachPrimitive({
+                attached() {}, detached() {}, updateAllViews() {},
+                paneViews: () => [],
+                autoscaleInfo: () => ({ priceRange: { min: 85, max: 115 } }),
+            }, { series });
+            const axis = chart.timeScale();
+            axis.fitContent();
+            dom.flushFrames();
+            const cell = () => series.priceToCoordinate(100) - series.priceToCoordinate(101);
+            const fullHeight = cell();
+            const full = axis.getVisibleLogicalRange();
+            assert.ok(Math.abs(full.from + 0.5) < 1e-6);
+            const anchor = axis.coordinateToTime(310);
+            zoom(310, -3200);
+            dom.flushFrames();
+            assert.ok(pitch(axis) > 32 && pitch(axis) < 97);
+            assert.ok(Math.abs(axis.timeToCoordinate(anchor) - 310) < 1e-6);
+            assert.ok(cell() > fullHeight * 2);
+            const limit = axis.getVisibleRange();
+            zoom(310, -600);
+            assert.ok(Math.abs(axis.getVisibleRange().from - limit.from) < 1e-6);
+            chart.resize(1400, 400);
+            assert.ok(pitch(axis) < 97);
+            axis.fitContent();
+            dom.flushFrames();
+            assert.ok(Math.abs(cell() - fullHeight) < 1e-6);
+            assert.deepEqual(axis.getVisibleLogicalRange(), full);
+            assert.equal(series.options().boxSize, 1);
+            chart.remove();
+        });
+    }
+
+    it('widens an inherited candle window, without imposing a limit on other styles', () => {
+        const { chart } = mountRecording();
+        const axis = chart.timeScale();
+        const line = chart.addSeries(LineSeries);
+        line.setData(bars.map(b => ({ time: b.time, value: b.close })));
+        axis.setVisibleLogicalRange({ from: 6, to: 9 });
+        assert.ok(pitch(axis) > 200);
+        const figure = chart.addSeries(PointFigureSeries, { boxSize: 1 });
+        figure.setData(bars);
+        chart.removeSeries(line);
+        assert.ok(pitch(axis) < 33);
+        const visible = axis.getVisibleRange();
+        assert.ok(visible.from <= bars[6].time && visible.to >= bars[9].time);
+        chart.removeSeries(figure);
+        const next = chart.addSeries(LineSeries);
+        next.setData(bars.map(b => ({ time: b.time, value: b.close })));
+        zoom(300, -3200);
+        assert.ok(pitch(axis) > 200);
+        chart.remove();
     });
 });
 

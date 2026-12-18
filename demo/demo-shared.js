@@ -40,6 +40,7 @@
         var ts = {
             borderColor: pal.border, timeVisible: true, rightOffset: 6,
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            locale: document.documentElement.lang || 'en-GB',
         };
         if (timeScaleExtra) for (var k in timeScaleExtra) ts[k] = timeScaleExtra[k];
         return {
@@ -65,7 +66,8 @@
         var toggle = el('themeBtn');
         if (toggle) {
             toggle.innerHTML = pal.name === 'light' ? '<i class="bi bi-moon"></i>' : '<i class="bi bi-sun"></i>';
-            toggle.title = pal.name === 'light' ? 'Dark theme' : 'Light theme';
+            toggle.title = uiHost.translate(pal.name === 'light' ? 'Dark theme' : 'Light theme');
+            toggle.setAttribute('aria-label', toggle.title);
         }
         var r = document.documentElement.style;
         r.setProperty('--t-up', pal.up);
@@ -316,14 +318,48 @@
     }
 
 
+    const uiHost = global.SSChartDemoLocale
+        ? Object.assign({}, SSChartUI.standaloneHost, { translate: global.SSChartDemoLocale.t })
+        : SSChartUI.standaloneHost;
+
+    // Both the trading layer and the history feed own data outside the chart
+    // widget. Keep a single source of prices through changes of series.
+    function priceStyles(chart, series, ui, pal) {
+        var palette = Object.assign({}, SSChartUI.defaultChartTypePalette);
+        var switcher = new SSChartUI.ChartTypeSwitcher({
+            chart: chart, series: series, initialType: 'candle',
+            availableTypes: SSChartUI.allChartTypes, palette: palette, host: uiHost,
+        });
+        function setTheme(theme) {
+            palette.up = theme.up;
+            palette.down = theme.down;
+            palette.line = theme.accent;
+            var type = switcher.getCurrentType();
+            var price = switcher.getCurrentSeries();
+            if (type === 'line') price.applyOptions({ color: theme.accent });
+            else if (type === 'area') price.applyOptions({ lineColor: theme.accent });
+            else price.applyOptions({ upColor: theme.up, downColor: theme.down, wickUpColor: theme.up, wickDownColor: theme.down });
+        }
+        setTheme(pal);
+        ui.menu.setPriceSource(series);
+        switcher.onSeriesChanged(function (next) {
+            ui.menu.setPriceSource(next);
+            ui.setCandles(switcher.getIndicatorCandles());
+        });
+        return { switcher: switcher, setTheme: setTheme };
+    }
+
     // ---- tiny DOM helpers ---------------------------------------------------
     function el(id) { return document.getElementById(id); }
 
     global.Demo = {
+        uiHost: uiHost,
+        t: uiHost.translate,
         prng: prng,
         bindTheme: bindTheme,
         PALETTES: PALETTES,
         chartTheme: chartTheme,
+        priceStyles: priceStyles,
         applyCssPalette: applyCssPalette,
         genCandles: genCandles,
         genExactBars: genExactBars,

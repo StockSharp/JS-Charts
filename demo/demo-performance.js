@@ -3,6 +3,8 @@
 (() => {
     'use strict';
     const el = id => document.getElementById(id);
+    const t = window.SSChartDemoLocale?.t
+        ?? ((key, ...args) => key.replace(/\{(\d+)\}/g, (token, n) => args[n] ?? token));
     const params = new URLSearchParams(location.search);
     const scenario = ['pan', 'stream', 'line'].includes(params.get('case')) ? params.get('case') : 'pan';
     const line = scenario === 'line';
@@ -15,7 +17,7 @@
     const duration = 3000;
     const origin = Date.UTC(2024, 0, 1) / 1000;
     const time = i => origin + i * 60;
-    const format = number => number.toLocaleString('en-US');
+    const format = number => number.toLocaleString(document.documentElement.lang || 'en-US');
     const maColors = ['#d5961e', '#4887e2', '#9764c9'];
     const lengths = [10, 30, 70];
     let dark = localStorage.getItem('sschart.demo.theme') === 'dark';
@@ -33,9 +35,9 @@
     const requested = Number(params.get('visible'));
     size.value = String(choices.includes(requested) ? requested : choices[1]);
     mode.value = Object.hasOwn(names, params.get('renderer')) ? params.get('renderer') : 'auto';
-    el('caseName').textContent = format(count) + (line ? ' points' : ' candles');
-    el('scenarioNote').textContent = stream ? 'Replaces the last candle, volume and three moving averages each frame.'
-        : line ? 'Pans a window across a one-million-point line.' : 'Pans a window across five series on one chart.';
+    el('caseName').textContent = t(line ? '{0} points' : '{0} candles', format(count));
+    el('scenarioNote').textContent = stream ? t('Replaces the last candle, volume and three moving averages each frame.')
+        : line ? t('Pans a window across a one-million-point line.') : t('Pans a window across five series on one chart.');
     if (!line) {
         lengths.forEach((length, i) => {
             const label = document.createElement('span');
@@ -44,7 +46,7 @@
             label.append(color, 'SMA ' + length);
             el('seriesKey').append(label);
         });
-    } else el('seriesKey').textContent = '1 minute · Line';
+    } else el('seriesKey').textContent = t('1 minute · Line');
 
     function palette() {
         return dark
@@ -57,7 +59,7 @@
             layout: { background: { color: p.background }, textColor: p.text, fontFamily: 'Segoe UI, sans-serif', attributionLogo: false },
             grid: { vertLines: { color: p.grid }, horzLines: { color: p.grid } },
             rightPriceScale: { borderColor: p.border, scaleMargins: { top: 0.06, bottom: line ? 0.06 : 0.19 } },
-            timeScale: { borderColor: p.border, timeVisible: true, secondsVisible: false },
+            timeScale: { borderColor: p.border, timeVisible: true, secondsVisible: false, locale: document.documentElement.lang || 'en-GB' },
         };
     }
     function theme() {
@@ -142,12 +144,12 @@
     }
     function showDevice(info) {
         const output = el('rendererStatus');
-        output.value = info.initializing ? 'Starting…' : names[info.active];
+        output.value = info.initializing ? t('Starting…') : names[info.active];
         output.dataset.gpu = String(info.gpuSeries > 0);
         output.title = info.reason || names[info.active];
         const series = info.canvasSeries + info.gpuSeries;
-        el('drawInfo').textContent = series + ' series · ' + (info.drawCalls
-            ? info.drawCalls + (info.drawCalls === 1 ? ' GPU draw' : ' GPU draws') : 'Canvas');
+        el('drawInfo').textContent = t('{0} series', series) + ' · ' + (info.drawCalls
+            ? t(info.drawCalls === 1 ? '{0} GPU draw' : '{0} GPU draws', info.drawCalls) : 'Canvas');
     }
     async function selectRenderer(renderer) {
         chart.applyOptions({ renderer });
@@ -221,11 +223,11 @@
     }
 
     async function measure(renderer) {
-        el('runState').textContent = 'Starting ' + (names[renderer] || 'the chart') + '…';
+        el('runState').textContent = t('Starting {0}…', names[renderer] || t('the chart'));
         const info = await selectRenderer(renderer);
         if (cancelled) return false;
         if (!info || (renderer !== 'auto' && renderer !== info.active)) {
-            if (renderer !== 'auto') row(renderer, [info ? 'Unavailable' : 'Start timed out']);
+            if (renderer !== 'auto') row(renderer, [info ? t('Unavailable') : t('Start timed out')]);
             return false;
         }
         const key = info.active;
@@ -233,7 +235,7 @@
         currentRow.classList.add('measuring');
         el('currentRun').textContent = names[key];
         el('liveFps').textContent = '';
-        el('runState').textContent = (stream ? 'Updating the last candle' : 'Panning through history') + ' · ' + format(Number(size.value)) + ' in view';
+        el('runState').textContent = t(stream ? 'Updating the last candle' : 'Panning through history') + ' · ' + t('{0} in view', format(Number(size.value)));
         el('runProgress').style.width = '0%';
         samples = [];
         trace();
@@ -276,7 +278,7 @@
         mode.disabled = size.disabled = el('themeBtn').disabled = running;
         run.disabled = false;
         compare.disabled = running;
-        run.innerHTML = running ? '<i class="bi bi-stop-fill"></i>Stop' : '<i class="bi bi-play-fill"></i>Run test';
+        run.innerHTML = (running ? '<i class="bi bi-stop-fill"></i>' : '<i class="bi bi-play-fill"></i>') + t(running ? 'Stop' : 'Run test');
         chartHost.classList.toggle('running', running);
         ChartExamples.setReady(!running);
     }
@@ -304,10 +306,10 @@
                 if (cancelled) break;
             }
             el('runState').textContent = cancelled ? stopReason
-                : !completed ? 'Requested renderer unavailable. Select Auto to use another renderer.'
-                : (comparing ? completed + ' of 3 renderers measured' : 'Test complete') + ' · ' + dimensions;
+                : !completed ? t('Requested renderer unavailable. Select Auto to use another renderer.')
+                : (comparing ? t('{0} of 3 renderers measured', completed) : t('Test complete')) + ' · ' + dimensions;
         } catch (error) {
-            el('runState').textContent = 'Test interrupted. ' + error.message;
+            el('runState').textContent = t('Test interrupted.') + ' ' + error.message;
         } finally {
             currentRow?.classList.remove('measuring');
             el('runProgress').style.width = '0%';
@@ -328,32 +330,32 @@
             theme();
             localStorage.setItem('sschart.demo.theme', dark ? 'dark' : 'light');
         };
-        run.onclick = () => running ? stop('Stopped. Partial results were discarded.') : start(false);
+        run.onclick = () => running ? stop(t('Stopped. Partial results were discarded.')) : start(false);
         compare.onclick = () => start(true);
         mode.onchange = () => start(false);
         size.onchange = () => { clearResults(); start(false); };
         document.addEventListener('visibilitychange', () => {
-            if (document.hidden) stop('Tab hidden. Run the test again to measure active frames.');
+            if (document.hidden) stop(t('Tab hidden. Run the test again to measure active frames.'));
         });
         let previousSize = chartHost.clientWidth + '/' + chartHost.clientHeight;
         new ResizeObserver(() => {
             const next = chartHost.clientWidth + '/' + chartHost.clientHeight;
             if (next !== previousSize) {
                 previousSize = next;
-                stop('Chart resized. Run the test again at the new size.');
+                stop(t('Chart resized. Run the test again at the new size.'));
                 clearResults();
                 samples = [];
                 el('liveFps').textContent = '';
                 el('currentRun').textContent = '';
-                el('runState').textContent = 'Chart resized. Run the test again at the new size.';
+                el('runState').textContent = t('Chart resized. Run the test again at the new size.');
                 trace();
             }
         }).observe(chartHost);
         // A shared link to a drawing should open ready for placement.
         if (params.has('tool') || params.has('example')) {
             controls();
-            el('runState').textContent = 'Ready. Run a test to measure this chart.';
+            el('runState').textContent = t('Ready. Run a test to measure this chart.');
         } else await start(false);
     }
-    init().catch(error => { el('runState').textContent = 'Unable to start. ' + error.message; });
+    init().catch(error => { el('runState').textContent = t('Unable to start.') + ' ' + error.message; });
 })();

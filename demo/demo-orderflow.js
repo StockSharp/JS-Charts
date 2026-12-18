@@ -84,7 +84,7 @@
             var sessions = Math.max(1, Math.min(available >= 11 * 46 ? 3 : 1, Math.floor((Demo.el('chart').clientWidth - 68) / 305)));
             chart.timeScale().setVisibleLogicalRange({ from: tpoBars.length - sessionSize * sessions - 0.5, to: tpoBars.length - 0.5 });
         }
-        Demo.el('modeDesc').textContent = DESC[mode];
+        Demo.el('modeDesc').textContent = Demo.t(DESC[mode]);
     }
 
     // ---- mode segmented control --------------------------------------------
@@ -127,7 +127,7 @@
     ];
     var ui = SSChartUI.createChartUi(chart, {
         container: Demo.el('chart'),
-        host: SSChartUI.standaloneHost,
+        host: Demo.uiHost,
         priceSource: null,
         chartTypes: [],
         storage: SSChartUI.localChartUiStorage('sschart:demo:orderflow'),
@@ -136,7 +136,7 @@
             return [MODES.map(function (entry) {
                 return {
                     key: entry[0],
-                    label: entry[1],
+                    label: Demo.t(entry[1]),
                     icon: entry[2],
                     // The rendering already on screen stays listed and unclickable, so the menu
                     // says which one is current instead of hiding it.

@@ -7,7 +7,7 @@
     var pal = Demo.bindTheme(function (next) {
         pal = next;
         chart.applyOptions(Demo.chartTheme(pal, { mode: 'ordinal' }));
-        candles.applyOptions({ upColor: pal.up, downColor: pal.down, wickUpColor: pal.up, wickDownColor: pal.down });
+        styles.setTheme(pal);
     });
 
     var TICK = 0.25;
@@ -18,8 +18,6 @@
         priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
     });
     var bars = Demo.genCandles(160, { startPrice: 100, step: 86400, seed: 7 });
-    candles.setData(bars);
-    chart.timeScale().setVisibleLogicalRange({ from: bars.length - 70, to: bars.length + 4 });
 
     // ---- broker-owned canonical state (seed) --------------------------------
     var lastTime = bars[bars.length - 1].time;
@@ -41,8 +39,20 @@
 
     // ---- trading layer + interactive primitive ------------------------------
     var layer = new SSChart.TradingLayer({ tickSize: TICK });
-    var primitive = new SSChart.TradingLayerPrimitive(layer, { autoscale: true, showQuote: false });
+    // The sample position and its execution share a price. Keep the P&L in
+    // the positions panel when both labels would overlap on a phone.
+    var plot = Demo.el('chart');
+    var showPnl = plot.clientWidth >= 420;
+    var primitive = new SSChart.TradingLayerPrimitive(layer, {
+        autoscale: true, showQuote: false, translate: Demo.t, showPnl: showPnl
+    });
     chart.attachPrimitive(primitive, { series: candles });
+    new ResizeObserver(function () {
+        var next = plot.clientWidth >= 420;
+        if (next === showPnl) return;
+        showPnl = next;
+        primitive.applyOptions({ showPnl: showPnl });
+    }).observe(plot);
 
     var broker = Demo.makeFakeBroker(layer, {
         orders: seedOrders, positions: seedPositions,
@@ -51,13 +61,19 @@
     });
     layer.setExecutions(seedExecutions);
     layer.setQuote(seedQuote);
-    Demo.el('marketQuote').textContent = 'Bid ' + fmt(seedQuote.bidPrice) + ' × ' + seedQuote.bidSize
-        + '   Ask ' + fmt(seedQuote.askPrice) + ' × ' + seedQuote.askSize
-        + '   Last ' + fmt(seedQuote.lastPrice) + ' × ' + seedQuote.lastSize;
+    // Wrap between quotes, keeping each price and size together.
+    function quoteText(name, price, size) {
+        return [Demo.t(name), fmt(price), '×', size].join('\u00a0');
+    }
+    Demo.el('marketQuote').textContent = [
+        quoteText('Bid', seedQuote.bidPrice, seedQuote.bidSize),
+        quoteText('Ask', seedQuote.askPrice, seedQuote.askSize),
+        quoteText('Last', seedQuote.lastPrice, seedQuote.lastSize)
+    ].join('   ');
 
     // Ctrl+left = buy limit, Ctrl+right = sell limit (placement bridge → intent).
     new SSChart.TradingOrderPlacementAdapter(chart, layer, {
-        quantity: 1, orderType: 'limit', modifier: 'ctrl', title: 'ORDER', color: pal.accent,
+        quantity: 1, orderType: 'limit', modifier: 'ctrl', title: Demo.t('ORDER'), color: pal.accent,
     });
 
     // ---- right-click menu ----------------------------------------------------
@@ -67,7 +83,7 @@
     // menu is the discoverable half of the same gesture.
     var ui = SSChartUI.createChartUi(chart, {
         container: Demo.el('chart'),
-        host: SSChartUI.standaloneHost,
+        host: Demo.uiHost,
         priceSource: candles,
         chartTypes: [],
         storage: SSChartUI.localChartUiStorage('sschart:demo:trading'),
@@ -80,14 +96,14 @@
                 [
                     {
                         key: 'buy',
-                        label: 'Buy limit @ ' + ctx.priceText,
+                    label: Demo.t('Buy limit') + ' @ ' + ctx.priceText,
                         icon: 'bi bi-arrow-up-circle',
                         tone: SSChartUI.ChartContextMenuTone.Positive,
                         invoke: function () { layer.requestPlaceOrder({ side: 'buy', type: 'limit', price: ctx.price, quantity: 1 }); },
                     },
                     {
                         key: 'sell',
-                        label: 'Sell limit @ ' + ctx.priceText,
+                    label: Demo.t('Sell limit') + ' @ ' + ctx.priceText,
                         icon: 'bi bi-arrow-down-circle',
                         tone: SSChartUI.ChartContextMenuTone.Negative,
                         invoke: function () { layer.requestPlaceOrder({ side: 'sell', type: 'limit', price: ctx.price, quantity: 1 }); },
@@ -97,8 +113,8 @@
                     key: 'cancel',
                     icon: 'bi bi-x-circle',
                     label: resting.length === 1
-                        ? 'Cancel the order at ' + ctx.priceText
-                        : 'Cancel ' + resting.length + ' orders at ' + ctx.priceText,
+                    ? Demo.t('Cancel the order at {0}', ctx.priceText)
+                    : Demo.t('Cancel {0} orders at {1}', resting.length, ctx.priceText),
                     // Greyed out rather than hidden: a menu whose rows move between right-clicks
                     // is one the reader has to re-read every time.
                     disabled: resting.length === 0,
@@ -108,8 +124,18 @@
         },
     });
 
+    var styles = Demo.priceStyles(chart, candles, ui, pal);
+    styles.switcher.setRawCandles(bars);
+    chart.timeScale().setVisibleLogicalRange({ from: bars.length - 70, to: bars.length + 4 });
     ui.setCandles(bars);
-    ChartExamples.mount(chart, function () { return candles; }, { dialog: ui.dialog });
+    // Removing a series detaches its trading primitive. Keep the existing
+    // broker, orders and pending requests when linking it to the new series.
+    styles.switcher.onSeriesChanged(function (next) {
+        candles = next;
+        chart.attachPrimitive(primitive, { series: next });
+    });
+    var toolbar = ChartExamples.mount(chart, function () { return candles; }, { dialog: ui.dialog });
+    if (toolbar) toolbar.setTypeSwitcher(styles.switcher);
 
     // ---- side panel: orders / positions / log -------------------------------
     layer.subscribeChanges(renderState);
@@ -124,7 +150,7 @@
             row.className = 'row ' + (o.side === 'buy' ? 'buy' : 'sell');
             var roleLabel = o.bracket && { 'entry': 'ENTRY', 'stop-loss': 'SL', 'take-profit': 'TP' }[o.bracket.role];
             row.innerHTML = '<span class="tag">' + (o.label || roleLabel || o.type) + '</span>'
-                + '<span class="mono">' + o.side + ' ' + o.quantity + '</span>'
+                + '<span class="mono">' + Demo.t(o.side) + ' ' + o.quantity + '</span>'
                 + '<span class="mono px">' + fmt(px) + '</span>';
             ol.appendChild(row);
         });
@@ -134,7 +160,7 @@
             var up = p.pnl ? p.pnl.unrealized : 0;
             var row = document.createElement('div');
             row.className = 'row ' + (p.side === 'long' ? 'buy' : 'sell');
-            row.innerHTML = '<span class="tag">' + (p.label || p.side + ' ' + p.quantity) + '</span>'
+            row.innerHTML = '<span class="tag">' + (p.label || Demo.t(p.side) + ' ' + p.quantity) + '</span>'
                 + '<span class="mono">@' + fmt(p.averagePrice) + '</span>'
                 + '<span class="mono px ' + (up >= 0 ? 'pos' : 'neg') + '">' + (up >= 0 ? '+' : '') + up + '</span>';
             pl.appendChild(row);
@@ -159,7 +185,7 @@
         var next = !broker.state.rejectNext;
         broker.setRejectNext(next);
         rejectBtn.classList.toggle('on', next);
-        rejectBtn.textContent = next ? 'Will reject next ✗' : 'Reject next intent';
+        rejectBtn.textContent = Demo.t(next ? 'Will reject next ✗' : 'Reject next intent');
     });
     Demo.el('resetBtn').addEventListener('click', function () { location.reload(); });
 

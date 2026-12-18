@@ -1196,6 +1196,10 @@ function isPlainOptionObject(value: unknown): boolean {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+// Column pitch in CSS pixels. Larger gaps separate marks without adding detail.
+const FIGURE_DEFAULT_PITCH = 32;
+const FIGURE_MAX_PITCH = 96;
+
 class ChartImpl implements IChartApi {
     private readonly host: HTMLElement;
     private readonly root: HTMLDivElement;
@@ -1213,6 +1217,10 @@ class ChartImpl implements IChartApi {
     private readonly paneApis = new Map<string, PaneApi>();
     private readonly priceLinePrimitives = new Map<PaneModel<Series>, PriceLinesPrimitive>();
     private readonly markerPrimitives = new Map<Series, SeriesMarkersPrimitive>();
+    // P&F shares a time axis with candles, but each column can replace many candles.
+    // Keep the user's magnification separate from manual vertical-axis stretching.
+    private figureSeries: Series | null = null;
+    private figureZoom = 1;
     private activePane: PaneModel<Series> = this.model.mainPane;
     private activePaneRect: PaneLayoutRect = {
         paneId: 'main', state: 'normal', x: 0, y: 0, width: 0, height: 0,
@@ -1572,6 +1580,7 @@ class ChartImpl implements IChartApi {
             else this.refreshPriceLinesPrimitive(pane);
         }
         this.recomputeAxisPads();
+        if (series.kind === 'PointFigure') this.onDataChanged();
         this.scheduleDraw(RenderDirty.All);
     }
     private priceLineEntries(pane: PaneModel<Series>): readonly PriceLinePrimitiveEntry[] {
@@ -2005,6 +2014,7 @@ class ChartImpl implements IChartApi {
         // Writing a canvas's size wipes it even when the value is unchanged.
         if (width === this.width && height === this.height && (window.devicePixelRatio || 1) === this.dpr) return;
         this.applySize(width, height);
+        if (this.expandFigureView()) this.emitRange();
         this.scheduleDraw(RenderDirty.Layout);
         // The canvases are blank now. A ResizeObserver callback runs after this frame's animation callbacks,
         // so a draw left to the next frame would let the browser show the blank canvas first.
@@ -2028,6 +2038,7 @@ class ChartImpl implements IChartApi {
         this.orderPlaceListeners = [];
         this.priceLinePrimitives.clear();
         this.markerPrimitives.clear();
+        this.figureSeries = null;
         for (const series of this.series) {
             series.chart = null;
             series.pane = null;
@@ -2122,11 +2133,14 @@ class ChartImpl implements IChartApi {
         }
     }
 
-    onDataChanged(_change?: DataChangeSet): void {
+    onDataChanged(change?: DataChangeSet): void {
         this.sessionProjectionCache = null;
         let lo = Infinity;
         let hi = -Infinity;
+        let figure: Series | null = null;
         for (const s of this.series) {
+            if (s.kind === 'PointFigure' && s.visible && s.affectsTimeScale && s.pane === this.model.mainPane)
+                figure ??= s;
             if (s.points.length === 0 || !s.affectsTimeScale) continue;
             const t0 = s.points[0].time;
             const t1 = s.points[s.points.length - 1].time;
@@ -2139,6 +2153,12 @@ class ChartImpl implements IChartApi {
             // chart holding one candle has a position on the axis like any other.
             this.model.timeScale.updateDataRange(lo, hi, this.estimateBarSpanSeconds());
         }
+        const changedFigure = figure !== this.figureSeries;
+        if (changedFigure) {
+            this.figureSeries = figure;
+            this.figureZoom = 1;
+        }
+        if (figure && (changedFigure || change?.kind === 'replace')) this.expandFigureView();
         this.scheduleDraw();
     }
 
@@ -2156,6 +2176,8 @@ class ChartImpl implements IChartApi {
     fitContent(): void {
         this.assertAlive();
         this.model.timeScale.fitContent();
+        this.figureZoom = 1;
+        this.expandFigureView();
         for (const pane of this.model.panes) pane.priceZoom = 1;
         this.emitRange();
         this.scheduleDraw();
@@ -2421,6 +2443,51 @@ class ChartImpl implements IChartApi {
         this.clampView(fromTime, toTime);
     }
 
+    // Work in the same units as the zoom pivot (seconds, trading time or bar indices).
+    private figureLayout() {
+        const points = this.figureSeries?.points;
+        if (!points || points.length < 2) return null;
+        const start = this.timeToDomain(points[0].time);
+        const step = this.timeToDomain(points[1].time) - start;
+        if (!(step > 0)) return null;
+        // Fit entire symbols at both boundaries, including the first and last column.
+        const left = start - step / 2;
+        const right = this.timeToDomain(points[points.length - 1].time) + step / 2;
+        const span = (pitch: number) => Math.min(right - left, step * this.plotW() / pitch);
+        return { left, right, span };
+    }
+
+    // When a narrow window is inherited from another style, include adjacent columns.
+    // Keep the current window in view, drawing on history when at the live edge.
+    private expandFigureView(): boolean {
+        const layout = this.figureLayout();
+        if (!layout) return false;
+        const span = layout.span(FIGURE_DEFAULT_PITCH * this.figureZoom);
+        const current = this.timeDomainRange();
+        const from = current.from <= this.timeToDomain(this.dataMin) ? Math.min(current.from, layout.left) : current.from;
+        const to = current.to >= this.timeToDomain(this.dataMax) ? Math.max(current.to, layout.right) : current.to;
+        const end = Math.max(to, Math.min((from + to + span) / 2, layout.right), layout.left + span);
+        const start = Math.min(from, end - span);
+        if (current.from - start < 1e-6 && end - current.to < 1e-6) return false;
+        this.setTimeDomainRange(start, end);
+        return true;
+    }
+
+    private zoomTimeDomain(pivot: number, ratio: number, span: number): void {
+        const layout = this.figureLayout();
+        if (layout) {
+            // Stop enlarging empty gaps between marks. Keep the point under the pointer
+            // stationary even when a single wheel or pinch event hits the limit.
+            span = Math.max(span, layout.span(FIGURE_MAX_PITCH));
+        }
+        this.setTimeDomainRange(pivot - ratio * span, pivot + (1 - ratio) * span);
+        if (layout) {
+            const range = this.timeDomainRange();
+            const width = range.to - range.from;
+            this.figureZoom = width > 0 ? Math.max(1, layout.span(FIGURE_DEFAULT_PITCH) / width) : 1;
+        }
+    }
+
     private timeToX(t: Time): number {
         const range = this.timeDomainRange();
         const span = range.to - range.from || 1;
@@ -2451,6 +2518,8 @@ class ChartImpl implements IChartApi {
         let hasBaseValue = false;
         let min = Infinity;
         let max = -Infinity;
+        let figureMin = Infinity;
+        let figureMax = -Infinity;
         const accumulate = (visibleOnly: boolean): void => {
             for (const series of candidates) {
                 const render = series.renderData();
@@ -2486,6 +2555,10 @@ class ChartImpl implements IChartApi {
                 if (!Number.isFinite(first) || !Number.isFinite(last)) continue;
                 min = Math.min(min, first, last);
                 max = Math.max(max, first, last);
+                if (series === this.figureSeries) {
+                    figureMin = Math.min(first, last);
+                    figureMax = Math.max(first, last);
+                }
             }
         };
 
@@ -2533,6 +2606,13 @@ class ChartImpl implements IChartApi {
                     ? { min: 99, max: 101 }
                     : { min: 0, max: 1 };
             return { ...fallback, mode, baseValue, baseValues };
+        }
+        // Zoom towards the visible columns even when distant orders or overlays
+        // extend the scale. Fit restores their full range. Frozen scales return above.
+        if (this.figureZoom > 1 && figureMax > figureMin) {
+            const span = Math.max(figureMax - figureMin, (max - min) / this.figureZoom);
+            min = Math.max(min, Math.min(max - span, (figureMin + figureMax - span) / 2));
+            max = min + span;
         }
         if (min === max) {
             const half = Math.max(1, Math.abs(min) * 0.01);
@@ -3863,7 +3943,7 @@ class ChartImpl implements IChartApi {
                     const range = this.timeDomainRange();
                     const span = range.to - range.from;
                     const nextSpan = Math.max(1, span * Math.exp(movement.delta.x * 0.004));
-                    this.setTimeDomainRange(range.to - nextSpan, range.to);
+                    this.zoomTimeDomain(range.to, 1, nextSpan);
                     this.emitRange();
                 }
                 this.scheduleDraw();
@@ -4172,9 +4252,9 @@ class ChartImpl implements IChartApi {
                 // Smooth, delta-proportional zoom (no fixed 1.15 jumps) —
                 // same fix as the diagram. deltaY>0 widens (zoom out).
                 const factor = Math.exp(e.deltaY * 0.0015);
-                const nf = pivot - (pivot - range.from) * factor;
-                const nt = pivot + (range.to - pivot) * factor;
-                this.setTimeDomainRange(nf, nt);
+                const span = range.to - range.from;
+                if (!(span > 0)) return;
+                this.zoomTimeDomain(pivot, (pivot - range.from) / span, span * factor);
                 this.emitRange();
                 this.scheduleDraw();
             }, { passive: false });
@@ -4211,9 +4291,7 @@ class ChartImpl implements IChartApi {
                 const x1 = e.touches[1].clientX - r.left;
                 const d = Math.max(1, Math.abs(x0 - x1));
                 const newSpan = pinchSpan * (pinchDist / d);
-                const nf = pinchPivot - pinchRatio * newSpan;
-                const nt = pinchPivot + (1 - pinchRatio) * newSpan;
-                this.setTimeDomainRange(nf, nt);
+                this.zoomTimeDomain(pinchPivot, pinchRatio, newSpan);
                 this.emitRange();
                 this.scheduleDraw();
             }

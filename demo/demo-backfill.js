@@ -9,8 +9,8 @@
     var pal = Demo.bindTheme(function (next) {
         pal = next;
         chart.applyOptions(Demo.chartTheme(pal, { mode: 'ordinal' }));
-        lastLoaded = -1;
-        build(mode);
+        if (styles) styles.setTheme(pal);
+        else priceSeries.applyOptions({ bidColor: pal.bid, askColor: pal.ask });
     });
 
     var TICK = 0.25;
@@ -22,12 +22,26 @@
     var footprintHistory = Demo.genExactBars(2500, { tickSize: TICK, step: 3600, seed: 555 });
 
     var controller = null, priceSeries = null, mode = 'candles';
-    var drawingsReady = false;
+    var drawingsReady = false, toolbar = null, styles = null, candleType = 'candle';
 
     function teardown() {
+        if (toolbar) toolbar.setTypeSwitcher(null);
+        styles = null;
         if (controller) { controller.dispose(); controller = null; }
         if (priceSeries) { try { chart.removeSeries(priceSeries); } catch (e) { /* gone */ } }
         priceSeries = null;
+    }
+
+    // ChartDataController writes complete OHLC windows on a prepend. Forward
+    // its series operations to the active renderer, including for a page that
+    // started loading before the user switched style.
+    function priceFeed(switcher) {
+        return {
+            setData: function (bars) { switcher.setRawCandles(bars); },
+            update: function (bar) { switcher.updatePrice(bar); },
+            applyOptions: function (options) { switcher.getCurrentSeries().applyOptions(options); },
+            barsInLogicalRange: function (range) { return switcher.getCurrentSeries().barsInLogicalRange(range); },
+        };
     }
 
     function build(next) {
@@ -41,15 +55,21 @@
                 upColor: pal.up, downColor: pal.down, borderVisible: false,
                 wickUpColor: pal.up, wickDownColor: pal.down,
             });
+            styles = Demo.priceStyles(chart, priceSeries, ui, pal);
+            styles.switcher.onSeriesChanged(function (series, type) {
+                priceSeries = series;
+                candleType = type;
+            });
         } else {
             priceSeries = chart.addSeries(SSChart.FootprintSeries, {
                 tickSize: TICK, mode: SSChart.FootprintDisplayMode.BidAsk,
                 detailLevel: SSChart.FootprintDetailLevel.Auto,
                 bidColor: pal.bid, askColor: pal.ask,
             });
+            ui.menu.setPriceSource(priceSeries);
         }
         controller = new SSChart.ChartDataController({
-            chart: chart, series: priceSeries,
+            chart: chart, series: styles ? priceFeed(styles.switcher) : priceSeries,
             dataSource: Demo.makeArrayFeed(all, { latencyMs: 400 }),
             initialCount: 300, historyCount: 250, historyPrefetchThreshold: 40,
             autoPrefetch: true,
@@ -59,13 +79,15 @@
         controller.setSelection({ symbol: mode === 'candles' ? 'DEMO' : 'DEMO-OF', resolution: '1h' })
             .then(function () {
                 if (controller !== loadingController) return;
-                var loaded = controller.rawData().length;
+                if (styles) styles.switcher.switchType(candleType);
+                var loaded = styles ? styles.switcher.getIndicatorCandles().length : controller.rawData().length;
                 var span = mode === 'footprint' ? Math.max(2, Math.floor((Demo.el('chart').clientWidth - 68) / 85)) : 90;
                 chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, loaded - span) - 0.5, to: loaded - 0.5 });
                 if (!drawingsReady) {
-                    ChartExamples.mount(chart, function () { return priceSeries; }, { dialog: ui.dialog });
+                    toolbar = ChartExamples.mount(chart, function () { return priceSeries; }, { dialog: ui.dialog });
                     drawingsReady = true;
                 } else ChartExamples.setReady(true);
+                if (toolbar) toolbar.setTypeSwitcher(styles ? styles.switcher : null);
             })
             .catch(function () { /* surfaced in status */ });
     }
@@ -78,7 +100,7 @@
             // left extends them backwards rather than leaving a study that starts mid-chart. The
             // SMA this page opens with is one of them, which is why it appears in the legend and
             // can be edited and removed like any other.
-            ui.setCandles(controller.rawData());
+            ui.setCandles(styles ? styles.switcher.getIndicatorCandles() : controller.rawData());
         }
         renderStatus(snap);
     }
@@ -86,11 +108,11 @@
     function renderStatus(snap) {
         var loading = snap.loadingHistory;
         Demo.el('status').innerHTML =
-            '<span class="st">symbol <b>' + (snap.selection ? snap.selection.symbol : '—') + '</b></span>'
-            + '<span class="st">loaded <b>' + snap.loadedBars + '</b> / 2500</span>'
-            + '<span class="st">more before <b>' + (snap.hasMoreBefore ? 'yes' : 'no') + '</b></span>'
-            + '<span class="st ' + (loading ? 'busy' : '') + '">' + (loading ? 'loading older…' : 'idle') + '</span>'
-            + (snap.historyError ? '<span class="st err">error</span>' : '');
+            '<span class="st">' + Demo.t('symbol') + ' <b>' + (snap.selection ? snap.selection.symbol : '—') + '</b></span>'
+            + '<span class="st">' + Demo.t('loaded') + ' <b>' + snap.loadedBars + '</b> / 2500</span>'
+            + '<span class="st">' + Demo.t('more before') + ' <b>' + Demo.t(snap.hasMoreBefore ? 'yes' : 'no') + '</b></span>'
+            + '<span class="st ' + (loading ? 'busy' : '') + '">' + Demo.t(loading ? 'loading older…' : 'idle') + '</span>'
+            + (snap.historyError ? '<span class="st err">' + Demo.t('error') + '</span>' : '');
     }
 
     // ---- controls -----------------------------------------------------------
@@ -117,7 +139,7 @@
     // its own, which is what lets it sit on a page with no broker behind it.
     var ui = SSChartUI.createChartUi(chart, {
         container: Demo.el('chart'),
-        host: SSChartUI.standaloneHost,
+        host: Demo.uiHost,
         priceSource: null,
         chartTypes: [],
         storage: SSChartUI.localChartUiStorage('sschart:demo:backfill'),
@@ -126,7 +148,7 @@
             return [
                 [{
                     key: 'older',
-                    label: 'Load older history',
+                    label: Demo.t('Load older history'),
                     icon: 'bi bi-arrow-bar-left',
                     // Greyed out rather than hidden once the feed is exhausted or a load is in
                     // flight, so the row keeps its place and says why it cannot act.
@@ -134,7 +156,7 @@
                     invoke: loadOlder,
                 }, {
                     key: 'fit',
-                    label: 'Fit loaded range',
+                    label: Demo.t('Fit loaded range'),
                     icon: 'bi bi-arrows-collapse-vertical',
                     invoke: function () { chart.timeScale().fitContent(); },
                 }],

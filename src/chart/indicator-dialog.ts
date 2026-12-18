@@ -901,7 +901,7 @@ export class IndicatorDialog {
         const options: Array<readonly [string, string]> = [
             ['candles', this.translate('OHLC candles')],
             ...CANDLE_FIELDS.map(([field, label]) => (
-                [`field:${field}`, this.translate(label)] as const
+                [`field:${field}`, this.translate(label === 'Close' ? 'Close price' : label)] as const
             )),
         ];
         for (const indicator of this.controller.indicators()) {

@@ -79,6 +79,17 @@ describe('InteractionController', () => {
         assert.equal(controller.snapshot().selected.id, 'created');
     });
 
+    it('keeps the active tool when the hovered drawing is erased', () => {
+        const states = [];
+        const controller = new InteractionController(snapshot => states.push(snapshot));
+        controller.beginDrawing();
+        controller.hover(object('erased'));
+        controller.forgetPrimitive(primitive);
+        assert.deepEqual(states.at(-1), { state: InteractionState.Drawing, hovered: null, selected: null });
+        controller.finishDrawing();
+        assert.equal(controller.snapshot().state, InteractionState.Idle);
+    });
+
     it('forgets detached primitive hover, selection and capture', () => {
         const controller = new InteractionController();
         const selected = object('detached');

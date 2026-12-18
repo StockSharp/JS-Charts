@@ -89,6 +89,8 @@ export interface TradingLayerPrimitiveOptions {
     readonly priceFormatter?: (price: number) => string;
     readonly quantityFormatter?: (quantity: number) => string;
     readonly pnlFormatter?: (pnl: number, currency?: string) => string;
+    /** Translate built-in label tokens. Order and position labels from the broker are preserved. */
+    readonly translate?: (key: string) => string;
 }
 
 export type TradingLayerPrimitiveOptionsPatch = Partial<
@@ -124,6 +126,7 @@ export interface ResolvedTradingLayerPrimitiveOptions {
     readonly priceFormatter: (price: number) => string;
     readonly quantityFormatter: (quantity: number) => string;
     readonly pnlFormatter: (pnl: number, currency?: string) => string;
+    readonly translate: (key: string) => string;
 }
 
 export interface TradingOrderHitData {
@@ -728,7 +731,7 @@ export class TradingLayerPrimitive implements IChartPrimitive {
             drawExecutionMarker(canvas, x, y, radius, color, execution.side);
             let label: Rect | null = null;
             if (this.model.showExecutionLabels) {
-                const text = `${sideText(execution.side)} ${this.model.quantityFormatter(execution.quantity)}`
+                const text = `${this.model.translate(sideText(execution.side))} ${this.model.quantityFormatter(execution.quantity)}`
                     + ` @ ${this.model.priceFormatter(execution.price)}`;
                 label = drawFloatingLabel(canvas, plot, x + 7, y, text, color);
             }
@@ -755,20 +758,21 @@ export class TradingLayerPrimitive implements IChartPrimitive {
         let priceText = this.model.priceFormatter(displayPrice);
         if (order.type === ChartOrderType.StopLimit && order.price !== undefined)
             priceText += ` → ${this.model.priceFormatter(order.price)}`;
-        const bracket = order.bracket === undefined ? '' : `${bracketRoleText(order.bracket.role)} `;
+        const { translate } = this.model;
+        const bracket = order.bracket === undefined ? '' : `${translate(bracketRoleText(order.bracket.role))} `;
         const prefix = order.label === undefined || order.label.length === 0 ? '' : `${order.label} `;
         const state = preview === undefined ? order.status : preview.state.toUpperCase();
-        return `${prefix}${bracket}${sideText(order.side)} ${quantity} @ ${priceText} ${state}`;
+        return `${prefix}${bracket}${translate(sideText(order.side))} ${quantity} @ ${priceText} ${translate(state)}`;
     }
 
     private positionLabel(position: ChartPosition): string {
-        const side = position.side === ChartPositionSide.Long ? 'LONG' : 'SHORT';
+        const side = this.model.translate(position.side === ChartPositionSide.Long ? 'LONG' : 'SHORT');
         const prefix = position.label === undefined || position.label.length === 0
             ? '' : `${position.label} `;
         let result = `${prefix}${side} ${this.model.quantityFormatter(position.quantity)}`
             + ` @ ${this.model.priceFormatter(position.averagePrice)}`;
         if (this.model.showPnl && position.pnl !== undefined) {
-            result += ` P&L ${this.model.pnlFormatter(
+            result += ` ${this.model.translate('P&L')} ${this.model.pnlFormatter(
                 chartPnlTotal(position.pnl),
                 position.pnl.currency,
             )}`;
@@ -807,7 +811,7 @@ export class TradingLayerPrimitive implements IChartPrimitive {
         }
         this.axisViews = Object.freeze(quotePrices(quote).map(item => Object.freeze({
             coordinate: (): number | null => this.coordinate(item.price),
-            text: (): string => `${item.kind.toUpperCase()} ${this.model.priceFormatter(item.price)}`
+                text: (): string => `${this.model.translate(item.kind.toUpperCase())} ${this.model.priceFormatter(item.price)}`
                 + (item.size === undefined ? '' : ` × ${this.model.quantityFormatter(item.size)}`),
             backgroundColor: (): string => quoteColor(item.kind, this.model),
             textColor: (): string => readableTextColor(quoteColor(item.kind, this.model)),
@@ -865,6 +869,7 @@ function defaultModel(): TradingPrimitiveModel {
         priceFormatter: concisePrice,
         quantityFormatter: conciseNumber,
         pnlFormatter: signedPnl,
+        translate: (key: string) => key,
     });
 }
 
@@ -872,7 +877,10 @@ function normalizeOptions(
     value: TradingLayerPrimitiveOptionsPatch | TradingLayerPrimitiveOptions,
     base: TradingPrimitiveModel,
 ): TradingPrimitiveModel {
+    if (value.translate !== undefined && typeof value.translate !== 'function')
+        throw new TypeError('sschart: trading layer primitive translate must be a function');
     return Object.freeze({
+        translate: value.translate ?? base.translate,
         showOrders: bool(value.showOrders, base.showOrders, 'showOrders'),
         showInactiveOrders: bool(
             value.showInactiveOrders,

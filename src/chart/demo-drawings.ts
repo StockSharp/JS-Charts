@@ -15,13 +15,9 @@ export interface DrawingTarget {
     commands: ICommandStack;
 }
 
-const exampleIds = new WeakMap<DrawingController, Set<string>>();
-
-function examplesFor(tools: DrawingController): Set<string> {
-    let ids = exampleIds.get(tools);
-    if (!ids) exampleIds.set(tools, ids = new Set<string>());
-    return ids;
-}
+// The terminal persists drawings between visits. Use a reserved ID prefix
+// so loading a different sample also replaces a restored sample, never a user's mark.
+const examplePrefix = 'sschart-demo-example-';
 
 // Translate the sample geometry once. From then on the drawing is attached to
 // actual time and price coordinates, including on an ordinal or derived series.
@@ -50,9 +46,8 @@ function anchors(target: DrawingTarget, candles?: readonly CandlestickData[] | n
     return points;
 }
 
-export function loadPreset(engine: Engine, target: DrawingTarget, name: string, candles?: readonly CandlestickData[] | null): boolean {
-    const t = engine.BuiltInDrawingType;
-    const presets: Record<string, [string, number[]][]> = {
+function exampleGroups(t: Engine['BuiltInDrawingType']): Record<string, [string, number[]][]> {
+    return {
         waves: [[t.ElliottImpulse, [0, 1, 2, 3, 4, 5]], [t.ElliottCorrection, [5, 6, 7, 8]]],
         harmonic: [[t.HarmonicXABCD, [2, 5, 6, 7, 8]]],
         fork: [[t.AndrewsPitchfork, [4, 5, 6]]],
@@ -60,22 +55,37 @@ export function loadPreset(engine: Engine, target: DrawingTarget, name: string, 
         arc: [[t.Arc, [2, 8, 5]]],
         fib: [[t.FibonacciArcs, [6, 5]]],
     };
+}
+
+export function syncPresets(engine: Engine, tools?: DrawingController): void {
+    const groups = exampleGroups(engine.BuiltInDrawingType);
+    const types = tools?.drawings().filter(d => d.id.startsWith(examplePrefix)).map(d => d.type).join(',');
+    document.querySelectorAll<HTMLButtonElement>('[data-example]').forEach(btn => {
+        const sample = groups[btn.dataset.example!];
+        btn.setAttribute('aria-pressed', String(sample?.map(([type]) => type).join(',') === types));
+    });
+}
+
+export function loadPreset(engine: Engine, target: DrawingTarget, name: string, candles?: readonly CandlestickData[] | null): boolean {
+    const t = engine.BuiltInDrawingType;
+    const presets = exampleGroups(t);
     if (!Object.hasOwn(presets, name)) return false;
     const points = anchors(target, candles);
     if (points.length !== 9) return false;
     const { tools, commands } = target;
-    const ids = examplesFor(tools);
     tools.cancelCreation();
     commands.transaction('Load drawing example', () => {
         // Preserve hand-drawn annotations and the terminal's saved layouts.
         for (const item of tools.drawings()) {
-            if (ids.has(item.id) && !item.locked) tools.remove(item.id);
+            if (item.id.startsWith(examplePrefix) && !item.locked) tools.remove(item.id);
         }
         for (const [type, indices] of presets[name]) {
             const options: DrawingOptions | undefined = type === t.ElliottCorrection ? { originVisible: false, color: '#3584e5' }
                 : type === t.ElliottImpulse ? { color: '#df8b17' } : undefined;
-            const sample = tools.create(type, indices.map(i => points[i]), { options });
-            ids.add(sample.id);
+            const base = examplePrefix + type;
+            let id = base;
+            for (let i = 2; tools.has(id); i++) id = base + '-' + i;
+            tools.create(type, indices.map(i => points[i]), { id, options });
         }
     });
     return true;
@@ -100,7 +110,6 @@ export function mountDrawingTools(
     series: DrawingTarget['series'],
     options: DrawingDemoOptions,
 ): void {
-    const bar = document.getElementById('drawTools')!;
     const button = (id: string) => document.getElementById(id) as HTMLButtonElement;
     const picker = document.getElementById('drawTool') as HTMLSelectElement;
     const status = document.getElementById('drawStatus')!;
@@ -116,11 +125,6 @@ export function mountDrawingTools(
     const t = engine.BuiltInDrawingType;
     const registered = engine.getDrawingTypes();
     const quick = document.querySelectorAll<HTMLButtonElement>('[data-tool]');
-    const examplesList = bar.querySelectorAll<HTMLButtonElement>('[data-example]');
-    const groups: Record<string, string> = {
-        waves: t.ElliottImpulse + ',' + t.ElliottCorrection, harmonic: t.HarmonicXABCD,
-        fork: t.AndrewsPitchfork, channel: t.ParallelChannel, arc: t.Arc, fib: t.FibonacciArcs,
-    };
     picker.options[0].text = 'All tools (' + registered.length + ')';
     for (const type of registered)
         picker.append(new Option(engine.getDrawingDefinition(type)!.name, type));
@@ -137,8 +141,7 @@ export function mountDrawingTools(
         const history = commands.snapshot();
         const drawings = tools.drawings();
         const count = drawings.length;
-        const types = drawings.filter(d => examplesFor(tools).has(d.id)).map(d => d.type).join(',');
-        examplesList.forEach(btn => btn.setAttribute('aria-pressed', String(types === groups[btn.dataset.example!])));
+        syncPresets(engine, tools);
         quick.forEach(btn => btn.setAttribute('aria-pressed', String(active?.type === btn.dataset.tool)));
         document.body.classList.toggle('placing', !!active);
         undo.disabled = !history.canUndo;
@@ -205,7 +208,7 @@ export function mountDrawingTools(
         choose(params.get('tool')!);
     } else if (options.initialExample || params.has('example')) {
         const open = () => {
-            example(Object.hasOwn(groups, requested) ? requested : 'waves');
+            example(Object.hasOwn(exampleGroups(t), requested) ? requested : 'waves');
             commands.clear();
         };
         if (options.initialExample) open();

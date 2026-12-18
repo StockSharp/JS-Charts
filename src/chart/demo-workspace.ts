@@ -1,17 +1,39 @@
 import markup from '../../demo/workspace.html';
-import { bindPresets, loadPreset, mountDrawingTools, type DrawingDemoOptions, type DrawingTarget } from './demo-drawings.js';
+import { bindPresets, loadPreset, mountDrawingTools, syncPresets, type DrawingDemoOptions, type DrawingTarget } from './demo-drawings.js';
 import type { IChartApi } from '../core/chart-api.js';
 
 declare const SSChart: typeof import('../index.js');
+declare const SSChartDemoLocale: {
+    t(key: string): string;
+    localize(root: ParentNode): void;
+    mount(head: HTMLElement): void;
+};
+type StudyDialog = Pick<import('./indicator-dialog.js').IndicatorDialog, 'show' | 'showForPane'>;
+type Panel = DrawingTarget & DrawingDemoOptions & {
+    widget: { drawings: { chooseTool(type: string): void } };
+};
+declare function attachDemoToolbar(plot: HTMLElement, state: { storageKey: string }, chart: IChartApi, dialog?: StudyDialog): {
+    setTypeSwitcher(source: import('./chart-type-switcher.js').ChartTypeSwitcher | null): void;
+    drawings: Panel['widget']['drawings'] & {
+        controller: DrawingTarget['tools'];
+        commands: DrawingTarget['commands'];
+        rootEl: HTMLElement;
+    };
+};
 
 const body = document.body;
 const primary = body.classList.contains('terminal');
+const widgetPage = body.hasAttribute('data-chart-widget');
 const bench = body.classList.contains('performance');
 const board = body.classList.contains('board');
 const feed = body.classList.contains('feed');
 const base = document.documentElement.dataset.preview;
 const template = document.createElement('template');
 template.innerHTML = markup;
+if (base) {
+    SSChartDemoLocale.localize(template.content);
+    SSChartDemoLocale.localize(document.body);
+}
 const section = (name: string) => template.content.querySelector<HTMLElement>('.' + name)!;
 const head = section('work-head');
 const rail = section('example-rail');
@@ -58,14 +80,20 @@ if (board) {
 } else {
     if (!primary) {
         foot.querySelector('.ranges')!.remove();
-        foot.querySelector('.data-source')!.textContent = 'Simulated data';
+        foot.querySelector('.data-source')!.textContent = base ? SSChartDemoLocale.t('Simulated data') : 'Simulated data';
     }
-    if (primary) desk.querySelector('.study-slot')!.replaceWith(studies);
+    if (widgetPage) {
+        desk.querySelector('.instrument, .demo-header, .bench-caption')!.append(toggle);
+        foot.querySelectorAll('#drawStatus, #drawFinish, #drawCancel').forEach(el => el.remove());
+    } else {
+        if (primary) desk.querySelector('.study-slot')!.replaceWith(studies);
+        desk.prepend(toolbar);
+    }
     const caption = desk.querySelector('.chart-caption');
     if (caption) foot.querySelector('.data-source')!.replaceWith(caption);
-    desk.prepend(toolbar);
     desk.append(foot);
 }
+if (base) SSChartDemoLocale.mount(head);
 body.prepend(head);
 desk.parentElement!.append(rail);
 
@@ -118,10 +146,20 @@ export function highlight(): void {
 }
 highlight();
 
-export function mount(chart: IChartApi, series: DrawingTarget['series'], options: DrawingDemoOptions & {
-    dialog?: Pick<import('./indicator-dialog.js').IndicatorDialog, 'show' | 'showForPane'>;
-} = {}): void {
+export function mount(chart: IChartApi, series: DrawingTarget['series'], options: DrawingDemoOptions & { dialog?: StudyDialog } = {}): ReturnType<typeof attachDemoToolbar> | undefined {
     const dialog = options.dialog;
+    if (widgetPage) {
+        // Order flow, backfill, orders and benchmarks manage their own data and series.
+        const plot = desk.querySelector<HTMLElement>('#chart, #benchChart')!;
+        const scope = location.pathname + (bench ? query.get('case') ?? 'pan' : '');
+        const widget = attachDemoToolbar(plot, { storageKey: 'sschart:demo:' + scope }, chart, dialog);
+        const { controller: tools, commands, rootEl: toolbar } = widget.drawings;
+        document.dispatchEvent(new CustomEvent('stocksharp:chart-panel', {
+            detail: { widget, chart, series, tools, commands, toolbar, candles: options.candles },
+        }));
+        setReady(true);
+        return widget;
+    }
     if (dialog) {
         desk.querySelector('#fullscreenBtn')!.before(studies);
         studies.querySelector<HTMLButtonElement>('#addIndicatorBtn')!.onclick = () => dialog.show();
@@ -129,44 +167,42 @@ export function mount(chart: IChartApi, series: DrawingTarget['series'], options
     }
     mountDrawingTools(SSChart, chart, series, options);
     setReady(true);
+    return undefined;
 }
 
 export function setReady(ready: boolean): void {
+    const bar = desk.querySelector<HTMLElement>('.chart-widget-bar');
+    if (bar) bar.inert = !ready;
     for (const input of document.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
         '#drawTool, #quickPen, #quickMarker, #drawExample, [data-example]',
     )) input.disabled = !ready;
 }
 
-if (!board) {
-    setReady(false);
-} else {
-    // The docked terminal owns its drawing controller, undo history and storage.
-    // A feed-only page can open a sample on the main price chart.
-    type Panel = DrawingTarget & { toolbar: HTMLElement };
+if (!board && !(primary && widgetPage)) setReady(false);
+if (board || widgetPage) {
+    // Both hosts expose the same widget. The examples share its undo history and storage.
     let target: Panel | null = null;
+    const sync = () => syncPresets(SSChart, target?.tools);
     document.addEventListener('stocksharp:chart-panel', event => {
+        target?.commands.unsubscribe(sync);
         target = (event as CustomEvent<Panel | null>).detail;
         Object.assign(window, { demoDrawings: target?.tools });
-        if (!target) return;
-        const panel = target;
-        const picker = panel.toolbar.querySelector('select')!;
-        const buttons = [...toolbar.querySelectorAll<HTMLButtonElement>('[data-tool]')].map(btn => {
-            const shortcut = btn.cloneNode(true) as HTMLButtonElement;
-            shortcut.className = 'drawing-action';
-            shortcut.onclick = () => {
-                picker.value = picker.value === shortcut.dataset.tool ? '' : shortcut.dataset.tool!;
-                picker.dispatchEvent(new Event('change'));
-            };
-            return shortcut;
-        });
-        picker.before(...buttons);
-        panel.tools.subscribeCreation(() => {
-            for (const btn of buttons) btn.setAttribute('aria-pressed', String(panel.tools.creation()?.type === btn.dataset.tool));
-        });
+        target?.commands.subscribe(sync);
+        sync();
+        if (!widgetPage || !target) return;
+        const tool = query.get('tool');
+        const example = query.get('example');
+        if (tool && SSChart.getDrawingTypes().includes(tool)) {
+            target.widget.drawings.chooseTool(tool);
+        } else if (example || (target.initialExample && !target.tools.drawings().length)) {
+            if (!loadPreset(SSChart, target, example ?? 'waves', target.candles?.()))
+                loadPreset(SSChart, target, 'waves', target.candles?.());
+            target.commands.clear();
+        }
     });
     bindPresets(name => {
         if (!target) return location.assign(route('?example=' + encodeURIComponent(name)));
-        target.toolbar.querySelector<HTMLButtonElement>('[data-action="cancel"]')?.click();
-        if (loadPreset(SSChart, target, name)) target.toolbar.scrollIntoView({ block: 'nearest' });
+        target.widget.drawings.chooseTool('');
+        loadPreset(SSChart, target, name, target.candles?.());
     });
 }

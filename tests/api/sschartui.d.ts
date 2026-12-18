@@ -4711,6 +4711,8 @@ export interface TradingLayerPrimitiveOptions {
     readonly priceFormatter?: (price: number) => string;
     readonly quantityFormatter?: (quantity: number) => string;
     readonly pnlFormatter?: (pnl: number, currency?: string) => string;
+    /** Translate built-in label tokens. Order and position labels from the broker are preserved. */
+    readonly translate?: (key: string) => string;
 }
 export type TradingLayerPrimitiveOptionsPatch = Partial<Omit<TradingLayerPrimitiveOptions, 'id'>>;
 export interface ResolvedTradingLayerPrimitiveOptions {
@@ -4742,6 +4744,7 @@ export interface ResolvedTradingLayerPrimitiveOptions {
     readonly priceFormatter: (price: number) => string;
     readonly quantityFormatter: (quantity: number) => string;
     readonly pnlFormatter: (pnl: number, currency?: string) => string;
+    readonly translate: (key: string) => string;
 }
 export interface TradingOrderHitData {
     readonly kind: 'trading';

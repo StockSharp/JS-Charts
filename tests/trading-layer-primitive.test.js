@@ -164,6 +164,18 @@ describe('TradingLayerPrimitive', () => {
         assert.equal(primitive.paneViews()[0].zOrder(), PrimitiveZOrder.Top);
     });
 
+    it('translates built-in label tokens while preserving user labels and values', () => {
+        const trading = tradingLayer();
+        trading.setOrders([workingOrder('a', { label: 'CUSTOM' })]);
+        const primitive = new TradingLayerPrimitive(trading, { translate: key => '[' + key + ']' });
+        attach(primitive);
+        const labels = () => draw(primitive).calls.texts.map(item => item.text);
+        assert.ok(labels().includes('CUSTOM [BUY] 10 @ 100 [working]'));
+        primitive.applyOptions({ translate: key => key });
+        assert.ok(labels().includes('CUSTOM BUY 10 @ 100 working'));
+        assert.throws(() => primitive.applyOptions({ translate: 1 }), /translate/);
+    });
+
     it('publishes stable typed hover data for every rendered entity kind', () => {
         const trading = tradingLayer();
         trading.setOrders([workingOrder()]);

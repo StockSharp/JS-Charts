@@ -191,6 +191,12 @@ export class InteractionController {
             changed = true;
         }
         if (!changed) return;
+        // Removing the hovered drawing (for example with an eraser) must
+        // leave the active tool in control of the next press.
+        if (this.state === InteractionState.Drawing) {
+            this.emit();
+            return;
+        }
         this.setState(this.selected !== null
             ? InteractionState.Selected
             : this.hovered === null ? InteractionState.Idle : InteractionState.Hover, true);

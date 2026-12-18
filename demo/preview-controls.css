@@ -1,6 +1,52 @@
 /* Applied only to the standalone multi-package preview. Dockview and the
    trading widgets retain their own CSS, event handlers and lifetime. */
 .workbench.board .work-head { gap: 12px; }
+.work-head .demo-language {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    position: relative;
+    padding: 0 7px;
+    border-radius: 5px;
+    height: 34px;
+    flex-shrink: 0;
+    color: var(--t-text);
+    font: 500 13px var(--t-font);
+}
+.work-head .demo-language :is(svg, span) { pointer-events: none; }
+.work-head .demo-language svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.5; }
+.work-head .demo-language select {
+    position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; opacity: 0;
+}
+.work-head .demo-language:hover { background: var(--t-hover); }
+.work-head .demo-language:focus-within { outline: 2px solid var(--t-accent); }
+@media (max-width: 800px) {
+    .work-head .demo-language { gap: 3px; padding: 0 3px; font-size: 12px; }
+    .work-head .demo-language svg { width: 15px; height: 15px; }
+    .workbench.board .work-head { gap: 6px; }
+}
+@media (max-width: 570px) {
+    .workbench .work-head { gap: 4px; padding-inline: 7px; }
+    .workbench .work-head nav { gap: 9px; font-size: 12px; }
+    .work-head nav i { display: none; }
+    .workbench.board .work-head #themeBtn { display: flex; padding-inline: 3px; }
+    .work-head .demo-language { min-width: 26px; justify-content: center; }
+}
+@media (max-width: 460px) {
+    .workbench.trading #marketQuote { font-size: 11px; }
+    .workbench .work-head .render-mode #rendererStatus { display: none; }
+    .workbench.board .work-head #themeBtn { font-size: 0; }
+    .workbench.board .work-head #themeBtn::before { content: '◐'; font-size: 19px; }
+    .workbench .bench .window-size .work-picker { min-width: 76px; }
+    .workbench .bench .test-controls { flex-wrap: wrap; }
+}
+@media (max-width: 370px) {
+    .work-head .demo-language svg { display: none; }
+    .workbench .work-head nav { gap: 7px; }
+}
+@media (max-width: 340px) {
+    .workbench .work-head .wordmark { display: none; }
+}
 .workbench.board .work-head .tbtn { color: var(--t-text-dim); font-size: 13px; font-weight: 500; }
 .board .demo-header {
     height: auto; min-height: 47px; padding: 6px 16px; background: var(--t-panel); gap: 8px;
@@ -24,13 +70,20 @@
 .board .load-panel + .load-panel { border-left: 1px solid var(--t-border); }
 .workbench.board .plot-desk { overflow: auto; }
 .board .demo-header, .board .demo-statusbar, .board .load-meters { flex-shrink: 0; }
-.board .demo-header #drawBtn {
+.board .demo-header #drawBtn,
+[data-chart-widget] .demo-header #drawBtn, [data-chart-widget] .bench-caption #drawBtn {
     display: flex; gap: 6px; align-items: center; margin-left: auto;
     background: none; color: var(--t-text); font: inherit; border: 0; padding: 6px;
 }
-.board .demo-header #drawBtn.on { color: var(--t-accent); }
-.board .drawing-toolbar [data-tool] { display: inline-flex; align-items: center; gap: 4px; }
-.board .drawing-toolbar [data-tool] .bi { font-size: 13px; }
+.board .demo-header #drawBtn.on, [data-chart-widget] .plot-desk #drawBtn.on { color: var(--t-accent); }
+[data-chart-widget] .plot-desk .chart-panel { margin: 0; border-top: 1px solid var(--t-border); }
+[data-chart-widget] #chartContainer { width: 100%; height: 100%; }
+[data-chart-widget] .instrument #drawBtn { margin-left: 6px; }
+[data-chart-widget] .chart-widget-plot > #benchChart { height: 100%; }
+[data-chart-widget] .chart-widget-bar[inert] { opacity: .55; }
+[data-chart-widget] .bench > .chart-widget,
+[data-chart-widget].backfill .chart-wrap > .chart-widget { flex: 1; }
+[data-chart-widget] .bench #benchChart { margin-left: 0; }
 .board .dock-host { flex: none; height: max(790px, calc(100dvh - 130px)); }
 .board .demo-header .tbtn.on .dot { background: var(--t-accent); }
 .board .demo-statusbar { background: var(--t-header); font-size: 12px; }
@@ -51,7 +104,7 @@
     .bench .bench-tools nav .feed-link { font-size: 12px; }
 }
 @media (max-width: 900px) {
-    .board .demo-header #drawBtn { display: none; }
+    .board .demo-header #drawBtn, [data-chart-widget] .plot-desk #drawBtn { display: none; }
 }
 @media (max-width: 410px) {
     .workbench.board .work-head .tbtn { font-size: 11px; }
