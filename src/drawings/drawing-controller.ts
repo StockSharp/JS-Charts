@@ -1,7 +1,9 @@
 import type {
     ChartClick,
     CrosshairEvent,
+    DrawingStrokeEvent,
     IChartApi,
+    IChartPrimitive,
     ICommandStack,
     IPaneApi,
     ISeriesApi,
@@ -103,6 +105,7 @@ interface ActiveDrawingCreation {
     previewPoint: DrawingPoint | null;
     previewInput: DrawingMagnetInput | null;
     draft: DrawingDraft | null;
+    lastSample?: { x: number; y: number };
 }
 
 /** Owns serializable drawings, primitive bindings and one undoable mutation path. */
@@ -144,6 +147,21 @@ export class DrawingController {
 
     get(id: string): DrawingInstance | undefined { return this.records.get(id)?.instance; }
     has(id: string): boolean { return this.records.has(id); }
+
+    /** Controllers sharing a chart can generate identical drawing ids. */
+    ownsPrimitive(id: string, primitive: IChartPrimitive): boolean {
+        return this.records.get(id)?.binding.primitive === primitive;
+    }
+
+    /** Show the same handles a click on the drawing would select. */
+    select(id: string | null): void {
+        this.assertAlive();
+        const record = id === null ? null : this.requireRecord(id);
+        this.cancelCreation();
+        this.chart.finishDrawing(record?.attached
+            ? { primitive: record.binding.primitive, id: record.instance.id, role: 'body' }
+            : null);
+    }
 
     magnetOptions(): DrawingMagnetSettings { return this.magnet.options(); }
 
@@ -188,10 +206,13 @@ export class DrawingController {
             draft: null,
         };
         this.activeCreation = active;
-        this.chart.subscribeClick(this.handleChartClick);
-        this.chart.subscribeCrosshairMove(this.handleCrosshairMove);
+        const stroke = definition.placement === 'stroke';
+        if (!stroke) {
+            this.chart.subscribeClick(this.handleChartClick);
+            this.chart.subscribeCrosshairMove(this.handleCrosshairMove);
+        }
         try {
-            this.chart.beginDrawing();
+            this.chart.beginDrawing(stroke ? event => this.collectStroke(active, event) : undefined);
         } catch (error) {
             this.unsubscribeCreationInput();
             this.activeCreation = null;
@@ -436,6 +457,33 @@ export class DrawingController {
         this.creationListeners.clear();
     }
 
+    private collectStroke(active: ActiveDrawingCreation, event: DrawingStrokeEvent): void {
+        if (active !== this.activeCreation) return;
+        if (event.phase === 'cancel' || (active.paneId !== null && event.paneId !== active.paneId)) {
+            this.cancelCreation();
+            return;
+        }
+        active.paneId = event.paneId;
+        const last = active.lastSample;
+        const distance = last ? Math.hypot(event.x - last.x, event.y - last.y) : Infinity;
+        if (distance >= 2 || (event.phase === 'end' && distance > 0)) {
+            const points = active.points;
+            // Bound serialized data without truncating the tail of a long stroke.
+            if (points.length === active.definition.points.max) {
+                const reduced = points.filter((_, i) => i % 2 === 0);
+                points.splice(0, points.length, ...reduced);
+            }
+            points.push({ time: event.time, price: event.price });
+            active.lastSample = { x: event.x, y: event.y };
+            active.previewPoint = points[points.length - 1];
+            if (event.phase !== 'end') {
+                if (points.length >= active.definition.points.min) this.refreshDraft(active);
+                this.emitCreation();
+            }
+        }
+        if (event.phase === 'end' && !this.finishCreation()) this.cancelCreation();
+    }
+
     private acceptCreationPoint(event: ChartClick): void {
         const active = this.activeCreation;
         if (active === null || event.button !== 0
@@ -509,7 +557,8 @@ export class DrawingController {
             this.clearDraft(active);
             return;
         }
-        const points = [...active.points, active.previewPoint];
+        const points = active.definition.placement === 'stroke'
+            ? [...active.points] : [...active.points, active.previewPoint];
         while (points.length < active.definition.points.min) points.push(active.previewPoint);
         if (points.length > active.definition.points.max)
             points.length = active.definition.points.max;

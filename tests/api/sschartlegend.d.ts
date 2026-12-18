@@ -375,7 +375,7 @@ import type { ITradingCalendar, TradingSessionKind } from '../time/trading-calen
 import { type PaneOptions } from './model/pane-model.js';
 import { type BarsInfo, type MismatchDirectionValue } from './model/series-store.js';
 import { type ICommandStack } from './interaction/command-stack.js';
-import { type InteractionStateSnapshot } from './interaction/interaction-controller.js';
+import { type InteractionObjectRef, type InteractionStateSnapshot } from './interaction/interaction-controller.js';
 import type { IChartPrimitive, PrimitiveAttachOptions, PrimitiveInteractionOptions, PrimitiveHitTestRole as PrimitiveHitTestRoleValue, PrimitiveZOrder as PrimitiveZOrderValue } from './primitives/primitive-api.js';
 import type { TimeRange } from './scale/time-scale.js';
 import { type ChartRenderer, type ChartRendererInfo } from './render/series-compositor.js';
@@ -708,6 +708,18 @@ export interface ChartClick {
     hoveredObject: HoveredObject | null;
 }
 export type ClickListener = (c: ChartClick) => void;
+/** Continuous, unsnapped input in the pane where a stroke began. */
+export type DrawingStrokeEvent = {
+    readonly phase: 'cancel';
+} | {
+    readonly phase: 'start' | 'move' | 'end';
+    readonly paneId: string;
+    readonly x: number;
+    readonly y: number;
+    readonly time: Time;
+    readonly price: number;
+};
+export type DrawingStrokeListener = (event: DrawingStrokeEvent) => void;
 export type InteractionStateListener = (state: InteractionStateSnapshot) => void;
 export interface OrderPlace {
     price: number;
@@ -803,8 +815,8 @@ export interface IChartApi {
     interactionState(): InteractionStateSnapshot;
     subscribeInteractionStateChange(cb: InteractionStateListener): void;
     unsubscribeInteractionStateChange(cb: InteractionStateListener): void;
-    beginDrawing(): void;
-    finishDrawing(): void;
+    beginDrawing(stroke?: DrawingStrokeListener): void;
+    finishDrawing(selected?: InteractionObjectRef | null): void;
     timeScale(): ITimeScaleApi;
     priceScale(scaleId?: string): IPriceScaleApi;
     subscribeClick(cb: ClickListener): void;

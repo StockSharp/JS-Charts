@@ -924,6 +924,16 @@ export interface ChartClick {
     hoveredObject: HoveredObject | null;
 }
 export type ClickListener = (c: ChartClick) => void;
+/** Continuous, unsnapped input in the pane where a stroke began. */
+export type DrawingStrokeEvent = { readonly phase: 'cancel' } | {
+    readonly phase: 'start' | 'move' | 'end';
+    readonly paneId: string;
+    readonly x: number;
+    readonly y: number;
+    readonly time: Time;
+    readonly price: number;
+};
+export type DrawingStrokeListener = (event: DrawingStrokeEvent) => void;
 export type InteractionStateListener = (state: InteractionStateSnapshot) => void;
 // The order-place SIGNAL the chart emits when the user clicks in placement mode (its modifier held).
 // The chart does not form the order — the host maps this to its domain (side by button, qty, colour,
@@ -1041,8 +1051,8 @@ export interface IChartApi {
     interactionState(): InteractionStateSnapshot;
     subscribeInteractionStateChange(cb: InteractionStateListener): void;
     unsubscribeInteractionStateChange(cb: InteractionStateListener): void;
-    beginDrawing(): void;
-    finishDrawing(): void;
+    beginDrawing(stroke?: DrawingStrokeListener): void;
+    finishDrawing(selected?: InteractionObjectRef | null): void;
     timeScale(): ITimeScaleApi;
     priceScale(scaleId?: string): IPriceScaleApi;
     subscribeClick(cb: ClickListener): void;
@@ -1281,6 +1291,8 @@ class ChartImpl implements IChartApi {
     private downY = 0;
     private downButton = 0;   // 0 = left, 2 = right — reported on the click so hosts can map buy/sell
     private drawingPointerDown = false;
+    private strokeListener: DrawingStrokeListener | null = null;
+    private strokePointer: number | null = null;
     // click subscribers — fired on a press-release that did not move and did not grab a line
     private clickListeners: ((c: ChartClick) => void)[] = [];
     // order-placement mode: while its modifier is held over the plot the chart shows its own neutral
@@ -1675,14 +1687,21 @@ class ChartImpl implements IChartApi {
     unsubscribeInteractionStateChange(cb: InteractionStateListener): void {
         this.interactionListeners = this.interactionListeners.filter((listener) => listener !== cb);
     }
-    beginDrawing(): void {
+    beginDrawing(stroke?: DrawingStrokeListener): void {
+        this.strokeListener = stroke ?? null;
         this.interactionController.beginDrawing();
         this.canvas.style.cursor = 'crosshair';
         this.scheduleDraw(RenderDirty.Overlay);
     }
-    finishDrawing(): void {
+    finishDrawing(selected: InteractionObjectRef | null = null): void {
+        if (this.drawingPointerDown) {
+            this.pointerDown = false;
+            this.gesturePane = null;
+        }
+        this.strokeListener = null;
+        this.strokePointer = null;
         this.drawingPointerDown = false;
-        this.interactionController.finishDrawing();
+        this.interactionController.finishDrawing(selected);
         this.canvas.style.cursor = 'default';
         this.scheduleDraw(RenderDirty.Overlay);
     }
@@ -1999,6 +2018,8 @@ class ChartImpl implements IChartApi {
         this.rangeListeners = [];
         this.logicalRangeListeners = [];
         this.crosshairListeners = [];
+        this.strokeListener = null;
+        this.strokePointer = null;
         this.interactionController.cancel();
         this.activePrimitiveInteraction = null;
         this.interactionListeners = [];
@@ -3778,9 +3799,31 @@ class ChartImpl implements IChartApi {
         } catch { /* a primitive callback cannot strand the shared gesture */ }
     }
 
+    private sendStroke(phase: 'start' | 'move' | 'end', mx: number, my: number): void {
+        const pane = this.gesturePane;
+        const rect = pane && this.paneRect(pane);
+        const listener = this.strokeListener;
+        if (!listener) return;
+        if (!pane || !rect) { listener({ phase: 'cancel' }); return; }
+        const x = Math.max(this.plotL(), Math.min(this.plotR(), mx));
+        const y = Math.max(rect.y + this.padT, Math.min(rect.y + rect.height, my));
+        const time = this.xToTimePublic(x);
+        const price = this.yToPrice(y, 'right', pane, this.mainSeries(pane) ?? undefined);
+        if (time === null || price === null || !Number.isFinite(price)) {
+            listener({ phase: 'cancel' });
+            return;
+        }
+        listener({ phase, paneId: pane.id, x, y, time, price });
+    }
+
     private bindPointer(): void {
         this.listen<PointerEvent>(this.canvas, 'pointermove', (e) => {
             const r = this.canvas.getBoundingClientRect();
+            if (this.strokePointer !== null) {
+                if (e.pointerId === this.strokePointer)
+                    this.sendStroke('move', e.clientX - r.left, e.clientY - r.top);
+                return;
+            }
             this.mouseX = e.clientX - r.left;
             this.mouseY = e.clientY - r.top;
             this.controlledCrosshairTime = null;
@@ -3880,6 +3923,7 @@ class ChartImpl implements IChartApi {
             this.scheduleDraw(RenderDirty.Overlay);
         });
         this.listen<PointerEvent>(this.canvas, 'pointerdown', (e) => {
+            if (this.strokePointer !== null || (this.strokeListener && e.button !== 0)) return;
             // capture so a finger / mouse leaving the canvas mid-drag
             // keeps sending us pointermove events
             try { (this.canvas as Element).setPointerCapture(e.pointerId); } catch { /* unsupported */ }
@@ -3893,6 +3937,15 @@ class ChartImpl implements IChartApi {
             this.drawingPointerDown = this.interactionController.snapshot().state === InteractionState.Drawing;
             if (this.drawingPointerDown) {
                 this.canvas.style.cursor = 'crosshair';
+                if (this.strokeListener) {
+                    if (!this.gesturePane || this.inTimeGutter(my) || this.inPriceGutter(mx)) {
+                        this.pointerDown = this.drawingPointerDown = false;
+                        this.gesturePane = null;
+                        return;
+                    }
+                    this.strokePointer = e.pointerId;
+                    this.sendStroke('start', mx, my);
+                }
                 return;
             }
             const primitiveHit = this.hitTestPrimitive(mx, my, e);
@@ -3950,6 +4003,17 @@ class ChartImpl implements IChartApi {
         });
         const finishGesture = (e: PointerEvent, cancelled = false): void => {
             if (!this.pointerDown) return;   // ignore releases from a gesture that began off-canvas
+            if (this.strokePointer !== null) {
+                if (e.pointerId !== this.strokePointer) return;
+                const r = this.canvas.getBoundingClientRect();
+                this.strokePointer = null;
+                this.pointerDown = this.drawingPointerDown = false;
+                this.mouseX = this.mouseY = null;
+                if (cancelled) this.strokeListener?.({ phase: 'cancel' });
+                else this.sendStroke('end', e.clientX - r.left, e.clientY - r.top);
+                this.gesturePane = null;
+                return;
+            }
             this.pointerDown = false;
             const drawingGesture = this.drawingPointerDown;
             this.drawingPointerDown = false;
@@ -4045,7 +4109,7 @@ class ChartImpl implements IChartApi {
                 const pane = this.paneAt(this.mouseY) ?? this.model.mainPane;
                 const clickSeries = this.mainSeries(pane);
                 const price = this.yToPrice(this.mouseY, 'right', pane, clickSeries ?? undefined);
-                if (this.placement !== null && this.modifierMatches(e) && price !== null) {
+                if (!drawingGesture && this.placement !== null && this.modifierMatches(e) && price !== null) {
                     // Placement-mode click → EMIT the order-place signal (the chart does not form the
                     // order). Then drop the preview so it doesn't linger on the just-placed spot.
                     const ev: OrderPlace = {
@@ -4074,6 +4138,9 @@ class ChartImpl implements IChartApi {
         // guard inside finishGesture keeps unrelated global releases from being processed.
         this.listen<PointerEvent>(window, 'pointerup', (e) => finishGesture(e));
         this.listen<PointerEvent>(window, 'pointercancel', (e) => finishGesture(e, true));
+        this.listen<PointerEvent>(this.canvas, 'lostpointercapture', e => {
+            if (this.strokePointer === e.pointerId) finishGesture(e, true);
+        });
         // Order-placement mode: pressing/releasing the configured modifier shows/hides the preview
         // (updated on move too), even without moving the mouse. Losing focus cancels it.
         this.listen<KeyboardEvent>(window, 'keydown', (e) => {
@@ -4082,7 +4149,10 @@ class ChartImpl implements IChartApi {
         this.listen<KeyboardEvent>(window, 'keyup', (e) => {
             if (this.placement !== null && this.modifierHeld && !this.modifierMatches(e)) { this.modifierHeld = false; this.clearPlacementPreview(); this.scheduleDraw(); }
         });
-        this.listen(window, 'blur', () => { if (this.modifierHeld) { this.modifierHeld = false; this.clearPlacementPreview(); this.scheduleDraw(); } });
+        this.listen(window, 'blur', () => {
+            if (this.strokePointer !== null) this.strokeListener?.({ phase: 'cancel' });
+            if (this.modifierHeld) { this.modifierHeld = false; this.clearPlacementPreview(); this.scheduleDraw(); }
+        });
         // Double-click anywhere → fit all data to the full width
         // (the desktop/terminal/Designer chart behaviour).
         // In placement mode with the modifier held, a right-click is a gesture (e.g. "sell here"),

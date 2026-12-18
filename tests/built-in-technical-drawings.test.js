@@ -72,6 +72,48 @@ describe('technical drawing tools', () => {
         assert.ok(!hit(300, 300) && !hit(300, 200));
     });
 
+    it('picks the full width of a highlighter and validates stroke styles', () => {
+        const xy = [[50, 100], [150, 100], [250, 200]];
+        assert.equal(render(T.Freehand, xy).hit(105, 109), false);
+        assert.equal(render(T.Highlighter, xy).hit(105, 109), true);
+        assert.equal(render(T.Highlighter, xy).hit(205, 155), true);
+        assert.throws(() => render(T.Highlighter, xy, { opacity: 1.1 }), /opacity/);
+        assert.throws(() => render(T.Freehand, xy, { lineWidth: 0 }), /width/);
+    });
+
+    it('keeps the first and last stroke samples, isolates controllers and selects by id', () => {
+        const registry = new DrawingDefinitionRegistry();
+        registry.register({ ...getDrawingDefinition(T.Freehand), points: { min: 2, max: 6 } });
+        const commands = new CommandStack();
+        let stroke;
+        let selection;
+        const chart = {
+            commandStack: () => commands, panes: () => [{ id: () => 'main' }],
+            attachPrimitive() {}, detachPrimitive() {}, unsubscribeClick() {}, unsubscribeCrosshairMove() {},
+            beginDrawing: listener => { stroke = listener; },
+            finishDrawing: selected => { selection = selected; },
+        };
+        const tools = new DrawingController({ chart, registry });
+        tools.beginCreation(T.Freehand);
+        for (let i = 0; i < 24; i++) {
+            stroke({ phase: i === 0 ? 'start' : i === 23 ? 'end' : 'move',
+                paneId: 'main', x: i * 4, y: 1, time: i, price: 44 });
+        }
+        const [item] = tools.drawings();
+        assert.ok(item.points.length <= 6);
+        assert.equal(item.points[0].time, 0);
+        assert.equal(item.points.at(-1).time, 23);
+        tools.select(item.id);
+        const other = new DrawingController({ chart, registry });
+        other.add(item);
+        assert.ok(tools.ownsPrimitive(item.id, selection.primitive));
+        assert.equal(other.ownsPrimitive(item.id, selection.primitive), false);
+        tools.select(null);
+        assert.equal(selection, null);
+        tools.dispose();
+        other.dispose();
+    });
+
     it('labels all Elliott variants, including shared pivots and in-progress waves', () => {
         for (const [type, text] of [
             [T.ElliottImpulse, '012345'], [T.ElliottCorrection, '0ABC'], [T.ElliottTriangle, '0ABCDE'],

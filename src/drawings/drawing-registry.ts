@@ -28,6 +28,8 @@ export interface DrawingPrimitiveBinding<TOptions extends DrawingOptions = Drawi
 export interface DrawingDefinition<TOptions extends DrawingOptions = DrawingOptions> {
     readonly type: string;
     readonly name: string;
+    /** A stroke collects a single drag instead of individual clicks. */
+    readonly placement?: 'click' | 'stroke';
     readonly points: DrawingPointSchema;
     readonly defaultOptions: TOptions;
     /** Validates and canonicalizes JSON-safe options before they enter the model. */
@@ -50,6 +52,10 @@ export class DrawingDefinitionRegistry {
         const type = text(definition.type, 'type');
         const name = text(definition.name, 'name');
         const points = pointSchema(definition.points);
+        if (definition.placement !== undefined && definition.placement !== 'click' && definition.placement !== 'stroke')
+            throw new RangeError('sschart: unknown drawing placement');
+        if (definition.placement === 'stroke' && points.min < 2)
+            throw new RangeError('sschart: a stroke requires at least two points');
         if (typeof definition.create !== 'function')
             throw new TypeError(`sschart: drawing type '${type}' must provide create()`);
         if (definition.normalizeOptions !== undefined
@@ -66,6 +72,7 @@ export class DrawingDefinitionRegistry {
             type,
             name,
             points,
+            ...(definition.placement && { placement: definition.placement }),
             defaultOptions,
             normalizeOptions: definition.normalizeOptions,
             create: definition.create,

@@ -25,6 +25,8 @@ export const BuiltInDrawingType = Object.freeze({
     Note: 'note',
     FibonacciRetracement: 'fibonacci-retracement',
     FibonacciSkewedRetracement: 'fibonacci-skewed-retracement',
+    Freehand: 'freehand',
+    Highlighter: 'highlighter',
     Measure: 'measure',
     LongPosition: 'long-position',
     ShortPosition: 'short-position',

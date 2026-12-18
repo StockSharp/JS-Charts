@@ -52,6 +52,8 @@ export interface DrawingPrimitiveBodyHit {
 }
 
 export interface DrawingPrimitiveVisual {
+    /** A sampled stroke exposes its ends without covering the entire path in grips. */
+    readonly handles?: 'all' | 'ends';
     draw(context: DrawingPrimitiveDrawContext): void;
     hitTest(
         point: Readonly<DrawingScreenPoint>,
@@ -166,6 +168,7 @@ export class InteractiveDrawingPrimitive implements IChartPrimitive {
         if (screen === null || !contains(this.plot, point)) return null;
         if (this.selected && !this.model.locked) {
             for (let index = screen.length - 1; index >= 0; index--) {
+                if (this.visual.handles === 'ends' && index !== 0 && index !== screen.length - 1) continue;
                 const candidate = screen[index];
                 if (Math.hypot(point.x - candidate.x, point.y - candidate.y) <= 8)
                     return this.hit('point', index, PrimitiveHitTestRole.Handle, 'move');
@@ -339,7 +342,9 @@ export class InteractiveDrawingPrimitive implements IChartPrimitive {
         context.context.strokeStyle = color;
         context.context.lineWidth = 2;
         context.context.setLineDash([]);
-        for (const point of context.points) {
+        const points = this.visual.handles === 'ends'
+            ? [context.points[0], context.points[context.points.length - 1]] : context.points;
+        for (const point of points) {
             context.context.beginPath();
             context.context.arc(point.x, point.y, 5, 0, Math.PI * 2);
             context.context.fill();

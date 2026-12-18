@@ -1264,7 +1264,7 @@ import type { ITradingCalendar, TradingSessionKind } from '../time/trading-calen
 import { type PaneOptions } from './model/pane-model.js';
 import { type BarsInfo, type MismatchDirectionValue } from './model/series-store.js';
 import { type ICommandStack } from './interaction/command-stack.js';
-import { type InteractionStateSnapshot } from './interaction/interaction-controller.js';
+import { type InteractionObjectRef, type InteractionStateSnapshot } from './interaction/interaction-controller.js';
 import type { IChartPrimitive, PrimitiveAttachOptions, PrimitiveInteractionOptions, PrimitiveHitTestRole as PrimitiveHitTestRoleValue, PrimitiveZOrder as PrimitiveZOrderValue } from './primitives/primitive-api.js';
 import type { TimeRange } from './scale/time-scale.js';
 import { type ChartRenderer, type ChartRendererInfo } from './render/series-compositor.js';
@@ -1597,6 +1597,18 @@ export interface ChartClick {
     hoveredObject: HoveredObject | null;
 }
 export type ClickListener = (c: ChartClick) => void;
+/** Continuous, unsnapped input in the pane where a stroke began. */
+export type DrawingStrokeEvent = {
+    readonly phase: 'cancel';
+} | {
+    readonly phase: 'start' | 'move' | 'end';
+    readonly paneId: string;
+    readonly x: number;
+    readonly y: number;
+    readonly time: Time;
+    readonly price: number;
+};
+export type DrawingStrokeListener = (event: DrawingStrokeEvent) => void;
 export type InteractionStateListener = (state: InteractionStateSnapshot) => void;
 export interface OrderPlace {
     price: number;
@@ -1692,8 +1704,8 @@ export interface IChartApi {
     interactionState(): InteractionStateSnapshot;
     subscribeInteractionStateChange(cb: InteractionStateListener): void;
     unsubscribeInteractionStateChange(cb: InteractionStateListener): void;
-    beginDrawing(): void;
-    finishDrawing(): void;
+    beginDrawing(stroke?: DrawingStrokeListener): void;
+    finishDrawing(selected?: InteractionObjectRef | null): void;
     timeScale(): ITimeScaleApi;
     priceScale(scaleId?: string): IPriceScaleApi;
     subscribeClick(cb: ClickListener): void;
@@ -2640,6 +2652,8 @@ export declare const BuiltInDrawingType: Readonly<{
     readonly Note: 'note';
     readonly FibonacciRetracement: 'fibonacci-retracement';
     readonly FibonacciSkewedRetracement: 'fibonacci-skewed-retracement';
+    readonly Freehand: 'freehand';
+    readonly Highlighter: 'highlighter';
     readonly Measure: 'measure';
     readonly LongPosition: 'long-position';
     readonly ShortPosition: 'short-position';
@@ -2721,6 +2735,17 @@ export interface TextDrawingOptions extends DrawingOptions {
 export declare const builtInShapeDrawingDefinitions: readonly [DrawingDefinition<RectangleDrawingOptions>, DrawingDefinition<TextDrawingOptions>, DrawingDefinition<TextDrawingOptions>];
 export declare function registerBuiltInShapeDrawings(registry: DrawingDefinitionRegistry): void;
 
+// Public API module: drawings/built-in-stroke-drawings.d.ts
+import type { DrawingOptions } from './drawing-model.js';
+import type { DrawingDefinition, DrawingDefinitionRegistry } from './drawing-registry.js';
+export interface StrokeDrawingOptions extends DrawingOptions {
+    readonly color: string;
+    readonly lineWidth: number;
+    readonly opacity: number;
+}
+export declare const builtInStrokeDrawingDefinitions: readonly DrawingDefinition<StrokeDrawingOptions>[];
+export declare function registerBuiltInStrokeDrawings(registry: DrawingDefinitionRegistry): void;
+
 // Public API module: drawings/built-in-technical-drawings.d.ts
 import { type LineDrawingOptions } from './built-in-line-drawings.js';
 import type { DrawingDefinition, DrawingDefinitionRegistry } from './drawing-registry.js';
@@ -2740,7 +2765,7 @@ export declare const builtInTechnicalDrawingDefinitions: readonly DrawingDefinit
 export declare function registerBuiltInTechnicalDrawings(registry: DrawingDefinitionRegistry): void;
 
 // Public API module: drawings/drawing-controller.d.ts
-import type { IChartApi, ICommandStack } from '../core/chart-api.js';
+import type { IChartApi, IChartPrimitive, ICommandStack } from '../core/chart-api.js';
 import { type DrawingInstance, type DrawingOptions, type DrawingPoint } from './drawing-model.js';
 import { type DrawingDefinitionRegistry } from './drawing-registry.js';
 import { type DrawingMagnetOptions, type DrawingMagnetSettings } from './drawing-magnet.js';
@@ -2810,6 +2835,10 @@ export declare class DrawingController {
     drawings(): readonly DrawingInstance[];
     get(id: string): DrawingInstance | undefined;
     has(id: string): boolean;
+    /** Controllers sharing a chart can generate identical drawing ids. */
+    ownsPrimitive(id: string, primitive: IChartPrimitive): boolean;
+    /** Show the same handles a click on the drawing would select. */
+    select(id: string | null): void;
     magnetOptions(): DrawingMagnetSettings;
     applyMagnetOptions(patch: DrawingMagnetOptions): void;
     creation(): DrawingCreationSnapshot | null;
@@ -2832,6 +2861,7 @@ export declare class DrawingController {
     subscribe(listener: DrawingControllerListener): void;
     unsubscribe(listener: DrawingControllerListener): void;
     dispose(): void;
+    private collectStroke;
     private acceptCreationPoint;
     private previewCreationPoint;
     private magnetInput;
@@ -2954,6 +2984,8 @@ export interface DrawingPrimitiveBinding<TOptions extends DrawingOptions = Drawi
 export interface DrawingDefinition<TOptions extends DrawingOptions = DrawingOptions> {
     readonly type: string;
     readonly name: string;
+    /** A stroke collects a single drag instead of individual clicks. */
+    readonly placement?: 'click' | 'stroke';
     readonly points: DrawingPointSchema;
     readonly defaultOptions: TOptions;
     /** Validates and canonicalizes JSON-safe options before they enter the model. */
@@ -2986,6 +3018,7 @@ export * from './built-in-shape-drawings.js';
 export * from './built-in-analysis-drawings.js';
 export * from './built-in-position-drawings.js';
 export * from './built-in-technical-drawings.js';
+export * from './built-in-stroke-drawings.js';
 
 // Public API module: drawings/interactive-drawing-primitive.d.ts
 import type { AutoscaleInfo, HitTestContext, IChartPrimitive, LogicalRange, PrimitiveAttachedContext, PrimitiveHit, PrimitiveInteractionEvent, PrimitivePaneView, PrimitiveRect, PrimitiveTheme } from '../core/chart-api.js';
@@ -3012,6 +3045,8 @@ export interface DrawingPrimitiveBodyHit {
     readonly cursor?: string;
 }
 export interface DrawingPrimitiveVisual {
+    /** A sampled stroke exposes its ends without covering the entire path in grips. */
+    readonly handles?: 'all' | 'ends';
     draw(context: DrawingPrimitiveDrawContext): void;
     hitTest(point: Readonly<DrawingScreenPoint>, context: DrawingPrimitiveGeometryContext): DrawingPrimitiveBodyHit | null;
     autoscaleInfo?(instance: DrawingInstance, range: LogicalRange): AutoscaleInfo | null;
