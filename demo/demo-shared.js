@@ -18,7 +18,7 @@
     var PALETTES = {
         dark: {
             name: 'dark',
-            surf: '#131820', panel: '#131820', bg: '#0b0e11',
+            surf: '#14181f', panel: '#14181f', bg: '#1a1f27',
             text: '#c7d0dc', textDim: '#6b7a8d', textBright: '#ffffff',
             grid: 'rgba(48,61,80,0.45)', border: '#2a3546', header: '#131820',
             up: '#26a69a', down: '#ef5350', accent: '#4a9eff',
@@ -26,7 +26,7 @@
         },
         light: {
             name: 'light',
-            surf: '#ffffff', panel: '#f4f6fa', bg: '#eef1f6',
+            surf: '#ffffff', panel: '#ffffff', bg: '#f7f9fc',
             text: '#2a3441', textDim: '#67748a', textBright: '#0b1220',
             grid: 'rgba(120,140,160,0.22)', border: '#cbd5e1', header: '#ffffff',
             up: '#0f9d80', down: '#e03d4e', accent: '#2f6fed',
@@ -39,6 +39,7 @@
     function chartTheme(pal, timeScaleExtra) {
         var ts = {
             borderColor: pal.border, timeVisible: true, rightOffset: 6,
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         };
         if (timeScaleExtra) for (var k in timeScaleExtra) ts[k] = timeScaleExtra[k];
         return {
@@ -59,22 +60,30 @@
     // Push palette values into CSS custom properties so the page chrome (headers,
     // buttons, side panels) tracks the same dark/light choice as the chart.
     function applyCssPalette(pal) {
+        document.documentElement.dataset.theme = pal.name;
+        document.documentElement.dataset.bsTheme = pal.name;
+        var toggle = el('themeBtn');
+        if (toggle) {
+            toggle.innerHTML = pal.name === 'light' ? '<i class="bi bi-moon"></i>' : '<i class="bi bi-sun"></i>';
+            toggle.title = pal.name === 'light' ? 'Dark theme' : 'Light theme';
+        }
         var r = document.documentElement.style;
-        r.setProperty('--t-bg', pal.bg);
-        r.setProperty('--t-panel', pal.panel);
-        r.setProperty('--t-header', pal.header);
-        r.setProperty('--t-text', pal.text);
-        r.setProperty('--t-text-dim', pal.textDim);
-        r.setProperty('--t-text-bright', pal.textBright);
-        r.setProperty('--t-border', pal.border);
-        r.setProperty('--t-accent', pal.accent);
         r.setProperty('--t-up', pal.up);
         r.setProperty('--t-down', pal.down);
-        // The names the chart UI layer reads. This page calls them up/down; the workspace palette
-        // the layer was written against calls them green/red, and a colour under a name nobody
-        // sets falls back to a dark default that a light page then wears.
-        r.setProperty('--t-green', pal.up);
-        r.setProperty('--t-red', pal.down);
+    }
+
+    function bindTheme(onChange) {
+        var dark = localStorage.getItem('sschart.demo.theme') === 'dark';
+        var palette = dark ? PALETTES.dark : PALETTES.light;
+        applyCssPalette(palette);
+        el('themeBtn').addEventListener('click', function () {
+            dark = !dark;
+            palette = dark ? PALETTES.dark : PALETTES.light;
+            localStorage.setItem('sschart.demo.theme', palette.name);
+            applyCssPalette(palette);
+            onChange(palette);
+        });
+        return palette;
     }
 
     var r2 = function (v) { return Math.round(v * 100) / 100; };
@@ -312,6 +321,7 @@
 
     global.Demo = {
         prng: prng,
+        bindTheme: bindTheme,
         PALETTES: PALETTES,
         chartTheme: chartTheme,
         applyCssPalette: applyCssPalette,

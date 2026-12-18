@@ -10,39 +10,40 @@
 <link rel="stylesheet" href="./vendor/bootstrap-icons/bootstrap-icons.min.css" />
 <link rel="stylesheet" href="../styles/chart-ui.css" />
 <link rel="stylesheet" href="./demo.css" />
+<link rel="stylesheet" href="./workspace.css" />
 </head>
-<body class="showcase">
+<body class="showcase workbench orderflow">
+<main class="work-grid">
+<section class="plot-desk">
 <header class="demo-header">
-  <a class="brand-link" href="./">&#8249; sschart</a>
-  <h1 class="brand">JavaScript footprint chart</h1>
+  <h1 class="brand">Order flow</h1>
   <span class="spacer"></span>
   <div class="seg" id="modeSeg">
     <button class="tbtn on" data-mode="footprint">Footprint</button>
     <button class="tbtn" data-mode="profile">Volume profile</button>
     <button class="tbtn" data-mode="tpo">TPO</button>
   </div>
-  <button id="themeBtn" class="tbtn">&#9788; Light</button>
+  <button id="fullscreenBtn" class="tbtn" title="Full screen" aria-label="Full screen" aria-pressed="false"><i class="bi bi-arrows-fullscreen"></i></button>
 </header>
 
 <div class="showcase-body">
   <div class="chart-wrap"><div id="chart" class="chart-host"></div></div>
-  <aside class="side">
-    <div class="side-block">
-      <div class="side-title">Exact order flow</div>
-      <p class="hint" id="modeDesc"></p>
-      <p class="note">Compare bid and ask volume at each price inside a bar to see
-      where buyers or sellers dominated. Switch views to compare traded volume
-      and time spent at each price. The <a href="https://doc.stocksharp.com/en/topics/api/javascript_ui/charts/footprint">Footprint series API</a>
-      shows how to supply exact order-flow data.</p>
-    </div>
-  </aside>
 </div>
+<div class="chart-caption">
+  <span id="modeDesc"></span>
+  <a class="note" href="https://doc.stocksharp.com/en/topics/api/javascript_ui/charts/footprint">Footprint series API</a>
+</div>
+
+</section>
+</main>
 
 <!-- Indicators load as their own script: updating them is a file swap, not a chart rebuild. -->
 <script src="../dist/ssindicators.js"></script>
 <script src="../dist/sschart.js"></script>
 <script src="../dist/sschartui.js"></script>
+<script src="../dist/chart-examples.js"></script>
 <script src="./demo-shared.js"></script>
+<script src="./demo-fullscreen.js"></script>
 <script src="./demo-orderflow.js"></script>
 </body>
 </html>

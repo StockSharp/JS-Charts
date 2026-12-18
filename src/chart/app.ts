@@ -6,7 +6,8 @@
 //
 // The engine is loaded separately and published as the `SSChart` global.
 import { ChartTypeSwitcher } from './chart-type-switcher.js';
-import type { ChartOptions, OrderPlace } from '../core/chart-api.js';
+declare const ChartExamples: typeof import('./demo-workspace.js');
+import type { ChartOptions, ChartRenderer, ChartRendererInfo, OrderPlace } from '../core/chart-api.js';
 import {
     ChartType,
     allChartTypes,
@@ -63,12 +64,25 @@ function boot() {
     }
     type ThemeName = 'dark' | 'light';
     const THEMES: Record<ThemeName, ChartPalette> = {
-        dark:  { surf: '#131820', text: '#8b97a7', grid: 'rgba(30,38,51,0.4)',  border: '#1e2633', cross: 'rgba(74,158,255,0.30)', crossLabel: '#4a9eff', up: '#00c853', down: '#ff3d57' },
-        light: { surf: '#ffffff', text: '#5b6b7f', grid: 'rgba(148,163,184,0.28)', border: '#e2e8f0', cross: 'rgba(217,119,6,0.35)',  crossLabel: '#d97706', up: '#16a34a', down: '#dc2626' },
+        dark:  { surf: '#14181f', text: '#a8b4c3', grid: '#222832', border: '#303843', cross: '#66768a', crossLabel: '#4272ce', up: '#20b49a', down: '#ee6871' },
+        light: { surf: '#ffffff', text: '#596778', grid: '#edf0f4', border: '#dde2e8', cross: '#a8b3c2', crossLabel: '#2359bd', up: '#0a9683', down: '#de4c57' },
     };
-    let themeName: ThemeName = 'dark';
+    const params = new URLSearchParams(location.search);
+    const requested = params.get('indicators');
+    const studies = requested === 'overlay' || requested === 'panes' || requested === 'classic' ? requested : null;
+    const showcase = !!studies || document.body.hasAttribute('data-showcase') || params.has('drawings')
+        || params.has('example') || params.has('tool');
+    const classic = !showcase || studies === 'classic';
+    let themeName: ThemeName = showcase && localStorage.getItem('sschart.demo.theme') !== 'dark' ? 'light' : 'dark';
+    function themeChrome(): void {
+        document.documentElement.dataset.bsTheme = themeName;
+        const toggle = document.getElementById('themeBtn')!;
+        toggle.innerHTML = themeName === 'light' ? '<i class="bi bi-moon"></i>' : '<i class="bi bi-sun"></i>';
+        toggle.title = themeName === 'light' ? 'Dark theme' : 'Light theme';
+    }
+    themeChrome();
     const chartTheme = (p: ChartPalette) => ({
-        layout: { background: { type: 'solid', color: p.surf }, textColor: p.text, fontFamily: "'IBM Plex Mono','Consolas',monospace", fontSize: 11, attributionLogo: false },
+        layout: { background: { type: 'solid', color: p.surf }, textColor: p.text, fontFamily: "'Segoe UI',sans-serif", fontSize: 12, attributionLogo: false },
         grid: { vertLines: { color: p.grid }, horzLines: { color: p.grid } },
         rightPriceScale: { borderColor: p.border },
         leftPriceScale: { borderColor: p.border },
@@ -78,20 +92,49 @@ function boot() {
                      horzLine: { color: p.cross, labelBackgroundColor: p.crossLabel } },
     });
 
-    const chart = SSChart.createChart(container, chartTheme(THEMES.dark));
-
+    const mode = document.querySelector<HTMLSelectElement>('#rendererMode');
+    const status = document.querySelector<HTMLOutputElement>('#rendererStatus');
+    const query = params.get('renderer');
+    const renderer: ChartRenderer = query === 'webgpu' || query === 'webgl2' || query === 'canvas' ? query : 'auto';
+    const palette = THEMES[themeName];
+    const chart = SSChart.createChart(container, { ...chartTheme(palette), renderer });
+    if (mode && status) {
+        const names = { webgpu: 'WebGPU', webgl2: 'WebGL2', canvas: 'Canvas' };
+        const updateStatus = (info: ChartRendererInfo) => {
+            status.value = info.initializing ? 'Starting…' : names[info.active];
+            status.dataset.gpu = String(info.gpuSeries > 0);
+            const calls = info.drawCalls === 1 ? '1 GPU draw' : `${info.drawCalls} GPU draws`;
+            status.title = [info.reason, `${info.gpuSeries} GPU series, ${info.canvasSeries} Canvas series, ${calls}`]
+                .filter(Boolean).join('\n');
+        };
+        mode.value = renderer;
+        updateStatus(chart.rendererInfo());
+        chart.subscribeRendererChange(updateStatus);
+        mode.addEventListener('change', () => chart.applyOptions({ renderer: mode.value }));
+    }
     let candleSeries = chart.addSeries(SSChart.CandlestickSeries, {
-        upColor: THEMES.dark.up, downColor: THEMES.dark.down, borderVisible: false, wickUpColor: THEMES.dark.up, wickDownColor: THEMES.dark.down,
+        upColor: palette.up, downColor: palette.down, borderVisible: false, wickUpColor: palette.up, wickDownColor: palette.down,
     });
-    const volumeSeries = chart.addSeries(SSChart.HistogramSeries, { priceScaleId: '', priceFormat: { type: 'volume' } });
+    const volumeSeries = chart.addSeries(SSChart.HistogramSeries, {
+        priceScaleId: '', priceFormat: { type: 'volume' }, lastValueVisible: classic,
+    });
     try { volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } }); } catch { /* */ }
 
     // The live candle window — shared BY REFERENCE with the indicator engine.
     const live = S.candles.map((c: any) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.vol, levels: c.levels }));
-    const volColor = (c: any) => (c.close >= c.open ? 'rgba(0,200,83,0.4)' : 'rgba(255,61,87,0.4)');
+    const volColor = (c: any) => (c.close >= c.open ? 'rgba(12,155,134,0.34)' : 'rgba(224,83,98,0.32)');
+    function quote(): void {
+        const close = live[live.length - 1].close;
+        const change = (close / live[live.length - 2].close - 1) * 100;
+        const label = document.getElementById('lastChange')!;
+        document.getElementById('lastClose')!.textContent = close.toFixed(2);
+        label.textContent = (change > 0 ? '+' : '') + change.toFixed(2) + '%';
+        label.dataset.direction = change < 0 ? 'down' : 'up';
+    }
+    quote();
     candleSeries.setData(live);
     volumeSeries.setData(live.map((c: any) => ({ time: c.time, value: c.volume, color: volColor(c) })));
-    try { if (SSChart.createSeriesMarkers && S.markers) SSChart.createSeriesMarkers(candleSeries, S.markers); } catch { /* */ }
+    try { if (classic && SSChart.createSeriesMarkers && S.markers) SSChart.createSeriesMarkers(candleSeries, S.markers); } catch { /* */ }
     chart.timeScale().fitContent();
 
     // The whole UI layer in one call: pane chrome, indicator engine and renderer, the three
@@ -109,7 +152,8 @@ function boot() {
         dialogRoot: dialogEl,
     });
     const { engine, legend, dialog, menu } = ui;
-    engine.onChange = () => { if (themeName !== 'dark') applyTheme(); };   // re-theme new sub-panes
+    // Keep the legend's onChange callback so new pane controls appear without a mouse move.
+    engine.subscribeChange(() => { if (themeName !== 'dark') applyTheme(); });
     ui.setCandles(live);
 
     // "+ Pane" toolbar button and the main chart's right-click "Add pane…" open
@@ -133,9 +177,17 @@ function boot() {
         candleSeries = series;
         menu.setPriceSource(series);
     });
+    const priceType = document.getElementById('priceType') as HTMLSelectElement;
+    for (const item of CHART_TYPE_MENU) priceType.add(new Option(item.label, item.value));
     legend.onChartTypeChange = (value: string) => {
         const type = value as ChartTypeValue;
+        priceType.value = type;
         typeSwitcher.switchType(type);
+        const url = new URL(location.href);
+        if (url.protocol !== 'file:' && url.searchParams.get('type') !== type) {
+            url.searchParams.set('type', type);
+            history.replaceState(null, '', url.href);
+        }
         // Renko / P&F own one stable streaming transform. The visible custom
         // series and indicators therefore consume identical boxes/columns while
         // live replacements rewind only their provisional tail.
@@ -147,19 +199,44 @@ function boot() {
         else volumeSeries.setData(live.map((c: any) => ({ time: c.time, value: c.volume, color: volColor(c) })));
     };
 
+    priceType.onchange = () => {
+        legend.setChartType(priceType.value);
+        legend.onChartTypeChange!(priceType.value);
+        priceType.blur();
+    };
+    const requestedType = params.get('type');
+    if (requestedType && CHART_TYPE_MENU.some(item => item.value === requestedType)) {
+        legend.setChartType(requestedType);
+        legend.onChartTypeChange(requestedType);
+    }
+
     // Toolbar buttons.
     const addBtn = document.getElementById('addIndicatorBtn');
     if (addBtn) addBtn.addEventListener('click', () => dialog.show());
     const addPaneBtn = document.getElementById('addPaneBtn');
     if (addPaneBtn) addPaneBtn.addEventListener('click', addNewPane);
-    const fitBtn = document.getElementById('fitBtn');
-    if (fitBtn) fitBtn.addEventListener('click', () => chart.timeScale().fitContent());
+    const ranges = document.querySelectorAll<HTMLButtonElement>('[data-range]');
+    ranges.forEach(btn => btn.onclick = () => {
+        const days = Number(btn.dataset.range);
+        if (days) chart.timeScale().setVisibleRange({ from: live[live.length - days].time, to: live[live.length - 1].time });
+        else chart.timeScale().fitContent();
+    });
+    chart.timeScale().subscribeVisibleTimeRangeChange(() => {
+        const r = chart.timeScale().getVisibleRange();
+        if (!r) return;
+        ranges.forEach(btn => {
+            const days = Number(btn.dataset.range);
+            const selected = days ? r.from === live[live.length - days].time && r.to === live[live.length - 1].time
+                : r.from <= live[0].time && r.to >= live[live.length - 1].time;
+            btn.setAttribute('aria-pressed', String(selected));
+        });
+    });
 
     // Theme toggle: flips the page chrome (terminal.css [data-bs-theme] vars) and
     // re-colours every chart canvas — main chart + candle series + all sub-panes.
     function applyTheme() {
         const p = THEMES[themeName];
-        document.documentElement.setAttribute('data-bs-theme', themeName);
+        themeChrome();
         // One engine option bag goes to the main chart and to every sub-pane adapter, each
         // reading only the keys it owns. The annotation sits on the variable, not on
         // chartTheme's return, so keys the engine ignores stay in the literal untouched.
@@ -170,16 +247,77 @@ function boot() {
             const pane = ui.paneManager.getChart(id);
             if (pane) pane.applyOptions(opts);
         });
-        const tb = document.getElementById('themeBtn');
-        if (tb) tb.innerHTML = themeName === 'dark' ? '☀ Light' : '☾ Dark';
     }
     const themeBtn = document.getElementById('themeBtn');
-    if (themeBtn) themeBtn.addEventListener('click', () => { themeName = themeName === 'dark' ? 'light' : 'dark'; applyTheme(); });
+    if (themeBtn) themeBtn.addEventListener('click', () => {
+        themeName = themeName === 'dark' ? 'light' : 'dark';
+        applyTheme();
+        if (showcase) localStorage.setItem('sschart.demo.theme', themeName);
+    });
 
-    // Default studies (one overlay + one sub-pane) so the chart is populated.
-    engine.add('BollingerBands', { length: 20, stdDev: 2 });
-    engine.add('RelativeStrengthIndex', { length: 14 });
+    // Use the same editable studies as the picker. Each preset starts from a clean chart.
+    if (classic) {
+        engine.add('BollingerBands', { length: 20, stdDev: 2 });
+        engine.add('RelativeStrengthIndex', { length: 14 });
+    } else if (studies) {
+        engine.add('BollingerBands', { length: 20 }, '__main__');
+        engine.add('ExponentialMovingAverage', { length: 9 }, '__main__');
+        engine.add('SimpleMovingAverage', { length: 50 }, '__main__');
+        if (studies === 'overlay') {
+            engine.add('VolumeWeightedMovingAverage', { length: 30 }, '__main__');
+            engine.add('WeightedMovingAverage', { length: 100 }, '__main__');
+            engine.add('ParabolicSar', {}, '__main__');
+        } else {
+            const rsi = engine.add('RelativeStrengthIndex', { length: 14 }, '__new__');
+            if (rsi?.paneId) engine.add('MoneyFlowIndex', { length: 14 }, rsi.paneId, { priceScaleId: 'right' });
+            engine.add('MovingAverageConvergenceDivergenceHistogram', {}, '__new__');
+            engine.add('StochasticOscillator', { kLength: 14, dLength: 3 }, '__new__');
+            // Reserve half the available height for the price. Leave the dividers draggable.
+            const height = Math.max(64, Math.min(160, Math.floor((container.clientHeight - 22) / 6)));
+            for (const pane of chart.panes()) {
+                if (pane.id() === 'main') continue;
+                pane.applyOptions({ height });
+                pane.priceScale('right').applyOptions({ scaleMargins: { top: Math.max(0.2, 24 / height), bottom: 0.1 } });
+            }
+        }
+        const label = document.querySelector<HTMLElement>('.data-source')!;
+        const describe = () => {
+            const count = chart.panes().length;
+            label.textContent = engine.getIndicators().length + ' indicators · ' + count + (count === 1 ? ' pane' : ' panes');
+        };
+        engine.subscribeChange(describe);
+        describe();
+    }
+    if (studies) {
+        // The catalog's bright defaults target a black chart. Keep the preset
+        // readable on white, without overriding any subsequent user edits.
+        const colors: Record<string, string[]> = {
+            BollingerBands: ['#6887b8', '#4978b8', '#6887b8'],
+            ExponentialMovingAverage: ['#d58428'],
+            SimpleMovingAverage: ['#8658c9'],
+            VolumeWeightedMovingAverage: ['#009485'],
+            WeightedMovingAverage: ['#cb516c'],
+            ParabolicSar: ['#416dc6'],
+            RelativeStrengthIndex: ['#875bc9'],
+            MoneyFlowIndex: ['#d68127'],
+            MovingAverageConvergenceDivergenceHistogram: ['#397dd1', '#d68127', '#7aa6ca'],
+            StochasticOscillator: ['#008f88', '#cc547a'],
+        };
+        for (const entry of engine.getIndicators()) {
+            const palette = colors[entry.type];
+            if (!palette) continue;
+            Object.keys(engine.getOutputStyles(entry.id) || {}).forEach((key, index) => {
+                if (palette[index]) engine.setOutputStyle(entry.id, key, { color: palette[index] });
+            });
+            for (const series of entry.seriesRefs) series.applyOptions({ lastValueVisible: false });
+        }
+    }
     legend.refresh();
+    ChartExamples.mount(chart, () => candleSeries, {
+        // Only the seeded daily chart has the actual turning points for the opening example.
+        candles: () => typeSwitcher.getCurrentType() === ChartType.Candle ? live : null,
+        initialExample: showcase && !studies && !params.has('type'),
+    });
 
     // ---- realtime feed: mutate the shared array in place; time-aligned studies
     //      consume append/replace patches through the incremental runtime ----
@@ -200,6 +338,7 @@ function boot() {
         if (!derived) volumeSeries.update({ time: bar.time, value: bar.vol, color: volColor(bar) });
         try { chart.timeScale().scrollToRealTime(); } catch { /* */ }
         engine.onLiveUpdate();          // RAF-coalesced incremental append/replace/rewind
+        quote();
         legend.setRawCandles(derived ? typeSwitcher.getIndicatorCandles() : live);
         legend.refresh();
     }
@@ -207,6 +346,9 @@ function boot() {
     if (rtBtn) rtBtn.addEventListener('click', () => {
         if (timer) { clearInterval(timer); timer = null; rtBtn.classList.remove('on'); }
         else { timer = setInterval(step, 350); rtBtn.classList.add('on'); }
+        rtBtn.setAttribute('aria-pressed', String(timer !== null));
+        rtBtn.innerHTML = timer ? '<i class="bi bi-pause-fill"></i><span>Pause</span>'
+            : '<i class="bi bi-play-fill"></i><span>Play</span>';
     });
 
     // ---- Resting order lines with a buy/sell side, driven by the chart's OWN order engine — the one
@@ -234,8 +376,10 @@ function boot() {
         }
 
         const ref = snap(live[live.length - 1]?.close ?? 100);
-        addOrder(snap(ref - 3), 'Buy', BUY);     // one resting order each side at startup
-        addOrder(snap(ref + 3), 'Sell', SELL);
+        if (classic) {
+            addOrder(snap(ref - 3), 'Buy', BUY);
+            addOrder(snap(ref + 3), 'Sell', SELL);
+        }
 
         // Order placement is the CHART's feature: hold Ctrl and the chart shows its own neutral amber
         // "⊕ ORDER" preview; on the click it EMITS an OrderPlace signal. The chart does not form the

@@ -4,8 +4,11 @@
 // a preview follows the cursor until the broker resolves the intent.
 (function () {
     'use strict';
-    var pal = Demo.PALETTES.dark;
-    Demo.applyCssPalette(pal);
+    var pal = Demo.bindTheme(function (next) {
+        pal = next;
+        chart.applyOptions(Demo.chartTheme(pal, { mode: 'ordinal' }));
+        candles.applyOptions({ upColor: pal.up, downColor: pal.down, wickUpColor: pal.up, wickDownColor: pal.down });
+    });
 
     var TICK = 0.25;
     var chart = SSChart.createChart(Demo.el('chart'), Demo.chartTheme(pal, { mode: 'ordinal' }));
@@ -23,12 +26,12 @@
     var seedOrders = [
         { id: 'ob1', side: 'buy', type: 'limit', status: 'working', timeInForce: 'good-till-cancelled', quantity: 2, filledQuantity: 0, price: 96.00, revision: 1, permissions: { canModify: true, canCancel: true }, label: 'BID' },
         { id: 'os1', side: 'sell', type: 'limit', status: 'working', timeInForce: 'good-till-cancelled', quantity: 1, filledQuantity: 0, price: 104.00, revision: 1, permissions: { canModify: true, canCancel: true }, label: 'ASK' },
-        { id: 'be', side: 'buy', type: 'limit', status: 'working', timeInForce: 'good-till-cancelled', quantity: 1, filledQuantity: 0, price: 98.00, revision: 1, permissions: { canModify: true, canCancel: true }, bracket: { groupId: 'bkt1', role: 'entry' }, label: 'ENTRY' },
-        { id: 'bsl', side: 'sell', type: 'stop', status: 'working', timeInForce: 'good-till-cancelled', quantity: 1, filledQuantity: 0, stopPrice: 95.00, revision: 1, permissions: { canModify: true, canCancel: true }, bracket: { groupId: 'bkt1', role: 'stop-loss', parentOrderId: 'be' }, label: 'SL' },
-        { id: 'btp', side: 'sell', type: 'limit', status: 'working', timeInForce: 'good-till-cancelled', quantity: 1, filledQuantity: 0, price: 103.00, revision: 1, permissions: { canModify: true, canCancel: true }, bracket: { groupId: 'bkt1', role: 'take-profit', parentOrderId: 'be' }, label: 'TP' },
+        { id: 'be', side: 'buy', type: 'limit', status: 'working', timeInForce: 'good-till-cancelled', quantity: 1, filledQuantity: 0, price: 98.00, revision: 1, permissions: { canModify: true, canCancel: true }, bracket: { groupId: 'bkt1', role: 'entry' } },
+        { id: 'bsl', side: 'sell', type: 'stop', status: 'working', timeInForce: 'good-till-cancelled', quantity: 1, filledQuantity: 0, stopPrice: 95.00, revision: 1, permissions: { canModify: true, canCancel: true }, bracket: { groupId: 'bkt1', role: 'stop-loss', parentOrderId: 'be' } },
+        { id: 'btp', side: 'sell', type: 'limit', status: 'working', timeInForce: 'good-till-cancelled', quantity: 1, filledQuantity: 0, price: 103.00, revision: 1, permissions: { canModify: true, canCancel: true }, bracket: { groupId: 'bkt1', role: 'take-profit', parentOrderId: 'be' } },
     ];
     var seedPositions = [
-        { id: 'pos1', side: 'long', quantity: 3, averagePrice: 100.00, revision: 1, pnl: { realized: 0, unrealized: 45, currency: 'USD', markPrice: 101.50 }, permissions: { canClose: true, canReverse: true, canProtect: true }, label: 'LONG 3' },
+        { id: 'pos1', side: 'long', quantity: 3, averagePrice: 100.00, revision: 1, pnl: { realized: 0, unrealized: 45, currency: 'USD', markPrice: 101.50 }, permissions: { canClose: true, canReverse: true, canProtect: true } },
     ];
     var seedExecutions = [
         { id: 'ex1', orderId: 'be', time: bars[bars.length - 40].time, side: 'buy', price: 100.00, quantity: 3, liquidity: 'taker' },
@@ -38,7 +41,7 @@
 
     // ---- trading layer + interactive primitive ------------------------------
     var layer = new SSChart.TradingLayer({ tickSize: TICK });
-    var primitive = new SSChart.TradingLayerPrimitive(layer, {});
+    var primitive = new SSChart.TradingLayerPrimitive(layer, { autoscale: true, showQuote: false });
     chart.attachPrimitive(primitive, { series: candles });
 
     var broker = Demo.makeFakeBroker(layer, {
@@ -48,6 +51,9 @@
     });
     layer.setExecutions(seedExecutions);
     layer.setQuote(seedQuote);
+    Demo.el('marketQuote').textContent = 'Bid ' + fmt(seedQuote.bidPrice) + ' × ' + seedQuote.bidSize
+        + '   Ask ' + fmt(seedQuote.askPrice) + ' × ' + seedQuote.askSize
+        + '   Last ' + fmt(seedQuote.lastPrice) + ' × ' + seedQuote.lastSize;
 
     // Ctrl+left = buy limit, Ctrl+right = sell limit (placement bridge → intent).
     new SSChart.TradingOrderPlacementAdapter(chart, layer, {
@@ -103,6 +109,7 @@
     });
 
     ui.setCandles(bars);
+    ChartExamples.mount(chart, function () { return candles; }, { dialog: ui.dialog });
 
     // ---- side panel: orders / positions / log -------------------------------
     layer.subscribeChanges(renderState);
@@ -115,7 +122,8 @@
             var px = o.price !== undefined ? o.price : o.stopPrice;
             var row = document.createElement('div');
             row.className = 'row ' + (o.side === 'buy' ? 'buy' : 'sell');
-            row.innerHTML = '<span class="tag">' + (o.label || o.type) + '</span>'
+            var roleLabel = o.bracket && { 'entry': 'ENTRY', 'stop-loss': 'SL', 'take-profit': 'TP' }[o.bracket.role];
+            row.innerHTML = '<span class="tag">' + (o.label || roleLabel || o.type) + '</span>'
                 + '<span class="mono">' + o.side + ' ' + o.quantity + '</span>'
                 + '<span class="mono px">' + fmt(px) + '</span>';
             ol.appendChild(row);
@@ -126,7 +134,7 @@
             var up = p.pnl ? p.pnl.unrealized : 0;
             var row = document.createElement('div');
             row.className = 'row ' + (p.side === 'long' ? 'buy' : 'sell');
-            row.innerHTML = '<span class="tag">' + (p.label || p.side) + '</span>'
+            row.innerHTML = '<span class="tag">' + (p.label || p.side + ' ' + p.quantity) + '</span>'
                 + '<span class="mono">@' + fmt(p.averagePrice) + '</span>'
                 + '<span class="mono px ' + (up >= 0 ? 'pos' : 'neg') + '">' + (up >= 0 ? '+' : '') + up + '</span>';
             pl.appendChild(row);
@@ -155,14 +163,4 @@
     });
     Demo.el('resetBtn').addEventListener('click', function () { location.reload(); });
 
-    var dark = true;
-    Demo.el('themeBtn').addEventListener('click', function () {
-        dark = !dark;
-        pal = dark ? Demo.PALETTES.dark : Demo.PALETTES.light;
-        Demo.applyCssPalette(pal);
-        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-        chart.applyOptions(Demo.chartTheme(pal, { mode: 'ordinal' }));
-        candles.applyOptions({ upColor: pal.up, downColor: pal.down, wickUpColor: pal.up, wickDownColor: pal.down });
-        Demo.el('themeBtn').innerHTML = dark ? '&#9788; Light' : '&#9789; Dark';
-    });
 })();

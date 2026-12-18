@@ -1,22 +1,33 @@
-// Order-flow showcase: the three exact volume-at-price studies over one data
-// set. Footprint and TPO are custom series that draw per bar / per session;
-// the exact volume profile aggregates bid/ask volume across a fixed range.
+// Footprint and volume profile use the same simulated trades at each price.
+// TPO uses OHLC bars grouped by session.
 (function () {
     'use strict';
-    var pal = Demo.PALETTES.dark;
-    Demo.applyCssPalette(pal);
+    var pal = Demo.bindTheme(function (next) {
+        var range = chart.timeScale().getVisibleLogicalRange();
+        pal = next;
+        chart.applyOptions(Demo.chartTheme(pal, { mode: 'ordinal' }));
+        var active = seg.querySelector('.on').getAttribute('data-mode');
+        build(active);
+        if (range) chart.timeScale().setVisibleLogicalRange(range);
+    });
 
     var TICK = 0.25;
     var chart = SSChart.createChart(Demo.el('chart'), Demo.chartTheme(pal, { mode: 'ordinal' }));
     var exactBars = Demo.genExactBars(90, { tickSize: TICK, step: 300, seed: 1234 });
-    var tpoBars = Demo.genTpoBars(216, { sessionSize: 24, step: 300, seed: 77, startPrice: 100 });
+    var sessionSize = 18;
+    var tpoBars = exactBars.map(function (bar, index) {
+        return {
+            time: bar.time, open: bar.open, high: bar.high, low: bar.low, close: bar.close,
+            sessionId: 'S' + Math.floor(index / sessionSize),
+        };
+    });
 
     var current = [];   // series instances for the active mode
 
     var DESC = {
-        footprint: 'Per-bar bid × ask volume at every tick, with imbalance colouring. Zoom in to read individual cells.',
-        profile: 'Aggregated volume-at-price across the visible range (candles for context). Wide bands mark high-activity prices.',
-        tpo: 'Market-profile letters: how long price traded at each level per session, with point-of-control and value area.',
+        footprint: 'Bid × ask at each price · 5-minute bars',
+        profile: 'Volume at each price in the visible range',
+        tpo: 'One letter per 5-minute interval · 90-minute sessions',
     };
 
     function clear() {
@@ -26,6 +37,7 @@
 
     function build(mode) {
         clear();
+        var available = (Demo.el('chart').clientHeight - 38) * 0.84;
         if (mode === 'footprint') {
             var fp = chart.addSeries(SSChart.FootprintSeries, {
                 tickSize: TICK,
@@ -36,13 +48,16 @@
             });
             fp.setData(exactBars);
             current = [fp];
-            chart.timeScale().setVisibleLogicalRange({ from: exactBars.length - 14, to: exactBars.length + 1 });
+            // Start with enough width for both bid and ask, including on a phone.
+            var bars = Math.max(2, Math.min(20, Math.floor((Demo.el('chart').clientWidth - 68) / 85)));
+            chart.timeScale().setVisibleLogicalRange({ from: exactBars.length - bars - 0.5, to: exactBars.length - 0.5 });
         } else if (mode === 'profile') {
             var c = chart.addSeries(SSChart.CandlestickSeries, {
                 upColor: pal.up, downColor: pal.down, borderVisible: false,
                 wickUpColor: pal.up, wickDownColor: pal.down,
             });
             c.setData(exactBars);
+            var profileWidth = 0.32;
             var vp = chart.addSeries(SSChart.ExactVolumeProfileSeries, {
                 tickSize: TICK,
                 // Visible mode: the profile recomputes over whatever candles are in
@@ -50,19 +65,24 @@
                 rangeMode: SSChart.VolumeProfileRangeMode.Visible,
                 displayMode: SSChart.VolumeProfileDisplayMode.BidAsk,
                 bidColor: pal.bid, askColor: pal.ask,
-                showLabels: true, profileWidth: 0.32,
+                showLabels: true, profileWidth: profileWidth, fontSize: 10,
             });
             vp.setData(exactBars);
             current = [c, vp];
-            chart.timeScale().fitContent();
+            // Leave room for the profile so it does not cover the latest prices.
+            var count = available >= 12 * 46 ? exactBars.length : available >= 12 * 35 ? 27 : 14;
+            var from = exactBars.length - count - 0.5;
+            chart.timeScale().setVisibleLogicalRange({ from: from, to: from + count / (1 - profileWidth - 0.02) });
         } else {
             var tpo = chart.addSeries(SSChart.TpoSeries, {
-                displayMode: SSChart.TpoDisplayMode.Auto,
+                tickSize: TICK, displayMode: SSChart.TpoDisplayMode.Auto, letterColor: pal.text,
+                fontSize: 10, pocColor: '#dc8f26',
                 showPoc: true, showValueArea: true, showInitialBalance: true, showSinglePrints: true,
             });
             tpo.setData(tpoBars);
             current = [tpo];
-            chart.timeScale().fitContent();
+            var sessions = Math.max(1, Math.min(available >= 11 * 46 ? 3 : 1, Math.floor((Demo.el('chart').clientWidth - 68) / 305)));
+            chart.timeScale().setVisibleLogicalRange({ from: tpoBars.length - sessionSize * sessions - 0.5, to: tpoBars.length - 0.5 });
         }
         Demo.el('modeDesc').textContent = DESC[mode];
     }
@@ -74,11 +94,19 @@
     // disagree about which one is active.
     function selectMode(mode) {
         Array.prototype.forEach.call(seg.querySelectorAll('.tbtn'), function (b) {
-            b.classList.toggle('on', b.getAttribute('data-mode') === mode);
+            var active = b.getAttribute('data-mode') === mode;
+            b.classList.toggle('on', active);
+            b.setAttribute('aria-pressed', String(active));
+            if (active) document.title = b.textContent + ' | StockSharp';
         });
+        var url = new URL(location.href);
+        if (url.searchParams.get('mode') !== mode) {
+            url.searchParams.set('mode', mode);
+            history.replaceState(null, '', url.href);
+        }
+        ChartExamples.highlight();
         build(mode);
-        // Each rendering has its own bars, so a study follows whatever is on screen: an EMA over
-        // the footprint's ticks is not the same series as one over the TPO's sessions.
+        // Use the active series' bar shape for the legend and any user studies.
         ui.setCandles(mode === 'tpo' ? tpoBars : exactBars);
     }
 
@@ -119,18 +147,7 @@
         },
     });
 
-    selectMode('footprint');
-
-    // ---- theme --------------------------------------------------------------
-    var dark = true;
-    Demo.el('themeBtn').addEventListener('click', function () {
-        dark = !dark;
-        pal = dark ? Demo.PALETTES.dark : Demo.PALETTES.light;
-        Demo.applyCssPalette(pal);
-        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-        chart.applyOptions(Demo.chartTheme(pal, { mode: 'ordinal' }));
-        var active = seg.querySelector('.on').getAttribute('data-mode');
-        build(active);
-        Demo.el('themeBtn').innerHTML = dark ? '&#9788; Light' : '&#9789; Dark';
-    });
+    var requested = new URLSearchParams(location.search).get('mode');
+    selectMode(MODES.some(function (entry) { return entry[0] === requested; }) ? requested : 'footprint');
+    ChartExamples.mount(chart, function () { return current[0]; }, { dialog: ui.dialog });
 })();

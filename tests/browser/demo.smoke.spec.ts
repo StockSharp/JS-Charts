@@ -17,7 +17,7 @@ test('boots the real chart stack and adds overlay and pane indicators', async ({
 
     // Add Ichimoku to the main pane through the real catalog-driven dialog.
     await page.locator('#addIndicatorBtn').click();
-    await expect(page.locator('#indicatorModal')).toHaveClass(/show/);
+    await expect(page.locator('#indicatorModal')).toBeVisible();
     await page.locator('.indicator-search-input').fill('Ichimoku');
     await page.locator('.indicator-list-item[data-id="Ichimoku"]').click();
     await page.locator('.indicator-add-btn').click();

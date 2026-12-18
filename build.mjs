@@ -6,6 +6,7 @@
 //   dist/chart-app.js — the terminal chart stack (indicator engine, renderer,
 //                      panes, legend, context-menu, dialog) wired by
 //                      src/chart/app.ts; used only by the demo terminal page.
+//   dist/chart-examples.js — shared demo navigation, drawing tools and presets.
 //
 //   npm install   # once, to get esbuild + typescript
 //   node build.mjs
@@ -73,6 +74,8 @@ const targets = [
     { entryPoints: [join(here, 'src', 'index.ts')], outfile: join(dist, 'sschart.js'), globalName: 'SSChart' },
     { entryPoints: [join(here, 'src', 'chart', 'ui.ts')], outfile: join(dist, 'sschartui.js'), globalName: 'SSChartUI', uiLayer: true },
     { entryPoints: [join(here, 'src', 'chart', 'app.ts')], outfile: join(dist, 'chart-app.js') },
+    { entryPoints: [join(here, 'src', 'chart', 'demo-workspace.ts')], outfile: join(dist, 'chart-examples.js'),
+        globalName: 'ChartExamples', loader: { '.html': 'text' } },
 ];
 
 // The UI bundle sits on the engine rather than containing it: `./engine.js` resolves to the copy

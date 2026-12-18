@@ -160,18 +160,76 @@ loads it as the `SSChart` global, then the UI layer on top.
 
 ## Demo
 
-`demo/index.html` is a live trading chart driven by the real modules:
+The [drawing workspace](demo/terminal.html?drawings), order flow, order editing,
+history and performance demos share the same **Examples** sidebar. On a phone,
+use the selectors above the chart. The examples use simulated data.
+
+Choose a chart type, then draw with **Pen**, **Highlighter** or **All tools**.
+You can also load a sample such as [Andrews pitchfork on Renko](demo/terminal.html?type=renko&example=fork).
+Picking a different sample replaces the previous sample and keeps your own annotations
+on the current chart. Drawing is paused during a performance measurement.
+
+- Switch between [footprint](demo/orderflow.html?mode=footprint),
+  [volume profile](demo/orderflow.html?mode=profile) and [TPO](demo/orderflow.html?mode=tpo)
+  without leaving the chart. Drawings stay at the same time and price. The active mode is in the URL.
+- Open [six overlays](demo/terminal.html?indicators=overlay) or
+  [four synchronized panes](demo/terminal.html?indicators=panes). Choose **Indicators**
+  to edit the studies or **Play** to stream new prices.
+- **Full screen** expands the workspace and retains the current zoom. The same button
+  or Escape exits. **All** fits the loaded history. Browsers without native fullscreen
+  support expand the chart within the page.
+
+The [classic chart](demo/terminal.html?indicators=classic) starts with Bollinger Bands and RSI.
 
 - **Main chart** — candlestick with volume, trade markers and a crosshair legend;
   the chart-type dropdown switches the render between candlestick, bar, line, area,
-  Heikin-Ashi, Renko, Point & Figure, cluster (footprint) and box.
-- **Indicators** — a **+ Indicator** button / right-click *Add indicator…* opens the
+  Heikin-Ashi, Renko and Point & Figure.
+- **Indicators** — the **Indicators** button or *Add indicator…* on the context menu opens the
   real picker over the full StockSharp indicator catalog; overlays draw on the main
   chart, oscillators (RSI, MACD, …) get their own spine-synced sub-pane with a proper
   0–100 scale; the legend shows each study's value at the crosshair. All recompute
   live on the streaming feed.
 - **Light / dark** theme toggle re-colours the whole stack, and a play/pause
-  **Realtime** feed streams new bars with live indicator recompute.
+  **Play** button streams new bars with live indicator recompute.
+
+## Series rendering
+
+Open [Performance](demo/performance.html) to pan through 100,000 candles with volume
+and three averages, update the last candle, or pan across a million-point line.
+**In view** controls how much of the loaded history is on screen. **Compare all**
+runs each available renderer for three seconds after warm-up using the same sample
+data. FPS, median frame time and P95 measure browser frame intervals. Display refresh
+and tab visibility affect the results.
+
+The [terminal demo](demo/terminal.html?renderer=auto) selects a renderer automatically.
+Use the selector to switch while a feed is running. The adjacent indicator reports
+the active backend. Hover over it for series counts, GPU draws and any fallback reason.
+
+```js
+const chart = SSChart.createChart(container, { renderer: 'auto' });
+const stop = chart.subscribeRendererChange(info => console.log(info));
+console.log(chart.rendererInfo());
+chart.applyOptions({ renderer: 'webgpu' });
+// Call stop() to unsubscribe or chart.remove() to release the entire chart.
+```
+
+| `renderer` | Selection |
+| --- | --- |
+| `canvas` | Library default. No GPU device is requested. |
+| `auto` | Tries WebGPU, then WebGL2, then Canvas. |
+| `webgpu` | Requests WebGPU and falls back to Canvas. |
+| `webgl2` | Requests WebGL2 and falls back to Canvas. |
+
+Use HTTPS or localhost for WebGPU. The chart draws with Canvas while the device
+starts. If the device is lost, the chart redraws on the next available backend.
+The selected API alone does not identify hardware acceleration or predict speed.
+
+Candlestick, Bar, Line, Histogram, Area, Band, Renko and PointFigure share an
+instanced GPU pipeline. Consecutive compatible series in a pane share one draw.
+The engine uses Canvas for custom series, dashed strokes, unsupported CSS colors,
+axes, text, drawing tools and interaction overlays. It preserves layer order
+and includes all layers in `takeScreenshot()`. The `gpuSeries`, `canvasSeries`
+and `drawCalls` counters describe the most recent base frame.
 
 ## Usage
 
@@ -229,6 +287,54 @@ For the **full terminal experience** — indicator engine over the whole catalog
 crosshair legend, oscillator sub-panes, right-click menu and the picker dialog —
 import them from `@stocksharp/chart/ui`; [`src/chart/app.ts`](src/chart/app.ts)
 mounts every one of them through the same public options you get.
+
+### Interactive drawings
+
+Open [Drawing tools](demo/terminal.html?drawings) or choose **Examples** in the terminal.
+Drag with [Pen](demo/terminal.html?tool=freehand) or **Highlighter** to draw by hand.
+For geometric tools, click the anchors on one pane. Select a stroke to move
+the drawing or drag a handle to move one point. **Finish** completes a polyline and
+**Cancel** discards a draft. Selecting an example replaces the drawings in one undoable
+step. In the example, try `demoDrawings.drawings()` in the console to inspect its data.
+
+The chart owns geometry, hit testing, editing and serialization. For a terminal toolbar
+with localized tool groups, chart-scoped shortcuts and saved instrument layouts, use
+`DrawingToolbarWidget` from [JS-TradingControls](https://github.com/StockSharp/JS-TradingControls).
+The chart runs independently of that package.
+
+```ts
+import { BuiltInDrawingType as Tool, DrawingController } from '@stocksharp/chart';
+
+const drawings = new DrawingController({ chart });
+drawings.beginCreation(Tool.AndrewsPitchfork);
+// The third click commits the fork. The host can also supply all points at once.
+// drawings.create(Tool.Arc, [leftEnd, rightEnd, pointOnCurve]);
+// chart.commandStack().undo();
+```
+
+| Tool | How to place it |
+| --- | --- |
+| Elliott impulse, correction, triangle, double or triple combination | Start at 0 and mark 12345, ABC, ABCDE, WXY or WXYXZ. Set `originVisible: false` on a wave that starts at a previous wave's endpoint. |
+| Harmonic XABCD or ABCD | Click the five or four pivots in letter order. The dotted lines show ratios of absolute price changes. XABCD shows AB/XA, BC/AB, CD/BC and AD/XA. ABCD shows BC/AB, CD/BC and CD/AB. Zero denominators are omitted. |
+| Andrews, Schiff, modified Schiff or inside pitchfork | Choose the pivot and two opposing swings. The fork follows the anchors as they move. |
+| Parallel, flat or disjoint channel | The first two points set the trend. The third sets the opposite boundary. A disjoint channel starts its second segment at the third point. |
+| Three-point arc | Place both ends, then set the curvature with a point on the arc. |
+| Fibonacci extension, time zones, arcs, circles, wedge and pitchfan | Set a move or radius with two points. Add a projection origin for extensions, or a second direction for wedges and fans. Ratios are configurable with `levels`. |
+| Cyclic lines and arcs, sector | Set the spacing with two points. A sector uses a third point to set the other boundary. |
+| Polyline, extended line, cross line and angle | Place successive vertices, two points for a line or an angle, or one for a cross. The angle is measured on screen. |
+| Freehand pen and highlighter | Press and drag in one pane, then release to commit one undoable stroke. The marker has adjustable width and opacity. |
+| Sloped Fibonacci retracement | Draw the baseline with two points. Place the third point on the parallel at 100%. Change the ratios through `levels`. |
+
+Use `getDrawingDefinition(type)?.placement === 'stroke'` to distinguish drag tools
+from click tools. The controller handles both through `beginCreation`. A stroke
+stores its samples in time and price coordinates and retains at most 2048 points.
+`drawings.select(id)` selects a visible item by id. Pass `null` to clear the selection.
+Check `drawings.ownsPrimitive(id, primitive)` when more than one controller shares a chart.
+
+These are manual annotations. The user chooses each pivot. Labels and price ratios
+update on edit. To persist the models, serialize `drawings.drawings()` as JSON and pass
+the parsed array to `drawings.replaceAll()` after the panes are available. Call
+`drawings.dispose()` before removing the chart.
 
 ### Custom indicator painters
 
@@ -339,6 +445,10 @@ npm run build      # bundles src -> dist/
 npm run serve      # http://localhost:8791/demo/index.html
 npm test           # typecheck + public-API snapshot + the node:test suite
 ```
+
+To build the combined preview locally, build both this project and JS-TradingControls,
+then run `node tools/build-preview.mjs ../JS-TradingControls`. Serve
+`dist/preview-pages-site` at the site root to include the terminal and trade feed test.
 
 ## Tests
 

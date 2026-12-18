@@ -1,0 +1,60 @@
+/* Applied only to the standalone multi-package preview. Dockview and the
+   trading widgets retain their own CSS, event handlers and lifetime. */
+.workbench.board .work-head { gap: 12px; }
+.workbench.board .work-head .tbtn { color: var(--t-text-dim); font-size: 13px; font-weight: 500; }
+.board .demo-header {
+    height: auto; min-height: 47px; padding: 6px 16px; background: var(--t-panel); gap: 8px;
+    display: flex; flex-wrap: wrap; align-items: center;
+}
+.board .demo-header .tbtn, .board .demo-header a {
+    padding: 6px 9px; font: 500 13px var(--t-font); border: none;
+    color: var(--t-text); border-radius: 4px; background: transparent; text-decoration: none;
+}
+.board .demo-header a { color: var(--t-accent); margin-left: auto; }
+.board .demo-header .tbtn:hover, .board .demo-header a:hover { background: var(--t-hover); }
+.board .demo-header .tbtn.on { background: var(--t-accent-glow-soft); color: var(--t-accent); }
+.board .load-label { color: var(--t-text); font-size: 14px; padding-left: 6px; margin-right: 10px; }
+.board .load-meters { padding: 15px 20px; gap: 0; background: var(--t-header); }
+.board .load-meter { padding: 2px 6%; background: none; border: 0; border-radius: 0; }
+.board .load-meter + .load-meter { border-left: 1px solid var(--t-border); }
+.board .load-meter-value { font-size: 23px; letter-spacing: -.5px; }
+.board .load-meter-label { font-size: 13px; }
+.board .load-panels { min-height: 0; padding: 0; gap: 0; }
+.board .load-panel { border: 0; border-radius: 0; min-height: 0; height: auto; padding: 5px 12px; }
+.board .load-panel + .load-panel { border-left: 1px solid var(--t-border); }
+.workbench.board .plot-desk { overflow: auto; }
+.board .demo-header, .board .demo-statusbar, .board .load-meters { flex-shrink: 0; }
+.board .demo-header #drawBtn {
+    display: flex; gap: 6px; align-items: center; margin-left: auto;
+    background: none; color: var(--t-text); font: inherit; border: 0; padding: 6px;
+}
+.board .demo-header #drawBtn.on { color: var(--t-accent); }
+.board .drawing-toolbar [data-tool] { display: inline-flex; align-items: center; gap: 4px; }
+.board .drawing-toolbar [data-tool] .bi { font-size: 13px; }
+.board .dock-host { flex: none; height: max(790px, calc(100dvh - 130px)); }
+.board .demo-header .tbtn.on .dot { background: var(--t-accent); }
+.board .demo-statusbar { background: var(--t-header); font-size: 12px; }
+@media (max-width: 815px) {
+    .workbench.board .work-head { gap: 4px; }
+    .workbench.board .work-head .tbtn { font-size: 12px; padding: 0 3px; }
+    .board .demo-header { padding: 5px 8px; gap: 3px; }
+    .board .demo-header .tbtn, .board .demo-header a { font-size: 12px; padding: 6px; }
+    .board .load-label { font-size: 12px; margin: 0; }
+    .board .load-rates { gap: 1px; }
+    .board .load-meters { grid-template-columns: repeat(3, 1fr); gap: 8px 0; padding: 8px 6px; }
+    .board .load-meter-value { font-size: 17px; }
+    .board .load-meter-label { font-size: 11px; }
+    .board .load-meter:nth-child(4) { border-left: 0; }
+    .board .load-panels { grid-template-columns: 1fr; min-height: auto; flex: none; }
+    .board .load-panel { height: 56dvh; padding: 0; }
+    .board .demo-statusbar { display: none; }
+    .bench .bench-tools nav .feed-link { font-size: 12px; }
+}
+@media (max-width: 900px) {
+    .board .demo-header #drawBtn { display: none; }
+}
+@media (max-width: 410px) {
+    .workbench.board .work-head .tbtn { font-size: 11px; }
+    .workbench.board .work-head nav { gap: 9px; font-size: 12px; }
+    .bench .bench-tools nav .feed-link { padding: 0 3px; }
+}

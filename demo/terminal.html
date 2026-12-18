@@ -10,25 +10,26 @@
 <link rel="stylesheet" href="../styles/chart-ui.css" />
 <link rel="stylesheet" href="./chart-stack.css" />
 <link rel="stylesheet" href="./demo.css" />
+<link rel="stylesheet" href="./workspace.css" />
 </head>
-<body>
-<header class="demo-header">
-  <a class="brand-link" href="./index.html">&#8249; sschart</a>
-  <span class="brand">Terminal</span>
-  <span class="spacer"></span>
-  <button id="realtimeBtn" class="tbtn"><span class="dot"></span> Realtime</button>
-  <button id="fitBtn" class="tbtn">Fit content</button>
-  <button id="themeBtn" class="tbtn">&#9788; Light</button>
-  <button id="addPaneBtn" class="tbtn">+ Pane</button>
-  <button id="addIndicatorBtn" class="tbtn primary">+ Indicator</button>
-</header>
-
-<!-- chart panel: legend + chart container (ChartPaneManager wraps these and
-     injects sub-panes; identifiers must match what the modules look up) -->
-<div class="chart-panel">
-  <div class="chart-legend" id="chartLegend"></div>
-  <div id="chartContainer" class="chart-container"></div>
-</div>
+<body class="terminal workbench">
+<main class="work-grid">
+  <section class="plot-desk" aria-label="Interactive chart">
+    <div class="instrument">
+      <div class="quote"><strong>DEMO</strong><span>1D</span><b id="lastClose"></b><span id="lastChange"></span></div>
+      <span class="flex-gap"></span>
+      <label class="work-picker price-type"><select id="priceType" aria-label="Chart type"></select><i class="bi bi-chevron-down"></i></label>
+      <div class="study-slot"></div>
+      <span class="divider"></span>
+      <button id="realtimeBtn" aria-pressed="false" title="Simulate price changes"><i class="bi bi-play-fill"></i><span>Play</span></button>
+      <button id="fullscreenBtn" class="icon-action" title="Full screen" aria-label="Full screen" aria-pressed="false"><i class="bi bi-arrows-fullscreen"></i></button>
+    </div>
+    <div class="chart-panel">
+      <div class="chart-legend" id="chartLegend"></div>
+      <div id="chartContainer" class="chart-container"></div>
+    </div>
+  </section>
+</main>
 
 <!-- indicator picker (driven by the real IndicatorDialog) -->
 <div class="chart-modal indicator-modal" id="indicatorModal" tabindex="-1">
@@ -68,6 +69,8 @@
 <script src="../dist/ssindicators.js"></script>
 <script src="../dist/sschart.js"></script>
 <script src="./sample-data.js"></script>
+<script src="../dist/chart-examples.js"></script>
+<script src="./demo-fullscreen.js"></script>
 <script src="../dist/chart-app.js"></script>
 </body>
 </html>

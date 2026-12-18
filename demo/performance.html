@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Performance | StockSharp Charts</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./vendor/bootstrap-icons/bootstrap-icons.min.css" />
+  <link rel="stylesheet" href="./workspace.css" />
+</head>
+<body class="workbench performance">
+<div class="work-grid">
+<section class="plot-desk">
+<main class="bench">
+  <div class="bench-tools">
+    <nav aria-label="Test scenario">
+      <a data-case="pan" href="?case=pan"><i class="bi bi-distribute-horizontal"></i>100K candles</a>
+      <a data-case="stream" href="?case=stream"><i class="bi bi-activity"></i>Live updates</a>
+      <a data-case="line" href="?case=line"><i class="bi bi-graph-up"></i>1M points</a>
+    </nav>
+    <div class="test-controls">
+      <label class="window-size">In view
+        <span class="work-picker"><select id="visibleCount" aria-label="Points in view"></select><i class="bi bi-chevron-down"></i></span>
+      </label>
+      <button id="runTest" disabled><i class="bi bi-play-fill"></i>Run test</button>
+      <button id="compareAll" disabled><i class="bi bi-bar-chart-line"></i>Compare all</button>
+    </div>
+    <div class="run-track"><div id="runProgress"></div></div>
+  </div>
+  <div class="bench-caption">
+    <h1 id="caseName">Loading data…</h1>
+    <span id="seriesKey"></span>
+    <span id="drawInfo"></span>
+    <button id="fullscreenBtn" class="icon-action" title="Full screen" aria-label="Full screen" aria-pressed="false"><i class="bi bi-arrows-fullscreen"></i></button>
+  </div>
+  <div id="benchChart" aria-label="Performance test chart"></div>
+  <div class="bench-results">
+    <section class="frame-monitor">
+      <div class="monitor-head"><h2>Frame time</h2><output id="currentRun"></output><b id="liveFps"></b></div>
+      <canvas id="frameGraph" aria-label="Interval between animation frames in milliseconds"></canvas>
+      <div class="monitor-foot" id="runState" role="status">Preparing the chart…</div>
+    </section>
+    <section class="compare">
+      <table aria-label="Results on this device">
+        <thead><tr><th>Renderer</th><th>FPS</th><th>Median</th><th>P95</th><th>Frames</th></tr></thead>
+        <tbody>
+          <tr id="result-canvas"><th>Canvas</th></tr>
+          <tr id="result-webgl2"><th>WebGL2</th></tr>
+          <tr id="result-webgpu"><th>WebGPU</th></tr>
+        </tbody>
+      </table>
+      <div class="monitor-foot">P95 is the time within which 95% of frames arrived. Lower is better.</div>
+    </section>
+  </div>
+  <footer class="test-notes">
+    <span id="scenarioNote"></span>
+    <span>3 seconds per renderer · Browser frames include display sync</span>
+  </footer>
+</main>
+</section>
+</div>
+<script src="../dist/ssindicators.js"></script>
+<script src="../dist/sschart.js"></script>
+<script src="../dist/chart-examples.js"></script>
+<script src="./demo-fullscreen.js"></script>
+<script src="./demo-performance.js"></script>
+</body>
+</html>

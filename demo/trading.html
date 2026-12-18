@@ -10,20 +10,24 @@
 <link rel="stylesheet" href="./vendor/bootstrap-icons/bootstrap-icons.min.css" />
 <link rel="stylesheet" href="../styles/chart-ui.css" />
 <link rel="stylesheet" href="./demo.css" />
+<link rel="stylesheet" href="./workspace.css" />
 </head>
-<body class="showcase">
+<body class="showcase workbench trading">
+<main class="work-grid">
+<section class="plot-desk">
 <header class="demo-header">
-  <a class="brand-link" href="./">&#8249; sschart</a>
-  <h1 class="brand">JavaScript trading chart with order editing</h1>
+  <h1 class="brand">Order editing</h1>
   <span class="spacer"></span>
   <button id="rejectBtn" class="tbtn">Reject next intent</button>
   <button id="resetBtn" class="tbtn">Reset</button>
-  <button id="themeBtn" class="tbtn">&#9788; Light</button>
+  <button id="detailBtn" class="tbtn" aria-expanded="false" aria-controls="details">Orders & log</button>
+  <button id="fullscreenBtn" class="tbtn" title="Full screen" aria-label="Full screen" aria-pressed="false"><i class="bi bi-arrows-fullscreen"></i></button>
 </header>
 
+<div id="marketQuote"></div>
 <div class="showcase-body">
   <div class="chart-wrap"><div id="chart" class="chart-host"></div></div>
-  <aside class="side">
+  <aside id="details" class="side" hidden>
     <div class="side-block">
       <div class="side-title">How it works</div>
       <p class="hint">Drag a working limit order to preview a new price. The demo broker
@@ -50,11 +54,16 @@
   </aside>
 </div>
 
+</section>
+</main>
+
 <!-- Indicators load as their own script: updating them is a file swap, not a chart rebuild. -->
 <script src="../dist/ssindicators.js"></script>
 <script src="../dist/sschart.js"></script>
 <script src="../dist/sschartui.js"></script>
+<script src="../dist/chart-examples.js"></script>
 <script src="./demo-shared.js"></script>
+<script src="./demo-fullscreen.js"></script>
 <script src="./demo-trading.js"></script>
 </body>
 </html>

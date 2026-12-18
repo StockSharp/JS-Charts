@@ -8,18 +8,21 @@
 <link rel="stylesheet" href="./vendor/bootstrap-icons/bootstrap-icons.min.css" />
 <link rel="stylesheet" href="../styles/chart-ui.css" />
 <link rel="stylesheet" href="./demo.css" />
+<link rel="stylesheet" href="./workspace.css" />
 </head>
-<body class="showcase">
+<body class="showcase workbench backfill">
+<main class="work-grid">
+<section class="plot-desk">
 <header class="demo-header">
-  <a class="brand-link" href="./index.html">&#8249; sschart</a>
-  <span class="brand">History backfill on zoom-out <span class="sub">· ChartDataController</span></span>
+  <h1 class="brand">History backfill</h1>
   <span class="spacer"></span>
   <div class="seg" id="modeSeg">
     <button class="tbtn on" data-mode="candles">Candles + SMA</button>
     <button class="tbtn" data-mode="footprint">Footprint</button>
   </div>
   <button id="olderBtn" class="tbtn">Load older ×1</button>
-  <button id="themeBtn" class="tbtn">&#9788; Light</button>
+  <button id="detailBtn" class="tbtn" aria-expanded="false" aria-controls="details">About</button>
+  <button id="fullscreenBtn" class="tbtn" title="Full screen" aria-label="Full screen" aria-pressed="false"><i class="bi bi-arrows-fullscreen"></i></button>
 </header>
 
 <div class="showcase-body">
@@ -27,7 +30,7 @@
     <div id="chart" class="chart-host"></div>
     <div class="statusbar" id="status"></div>
   </div>
-  <aside class="side">
+  <aside id="details" class="side" hidden>
     <div class="side-block">
       <div class="side-title">How backfill works</div>
       <ul class="hint">
@@ -48,11 +51,16 @@
   </aside>
 </div>
 
+</section>
+</main>
+
 <!-- Indicators load as their own script: updating them is a file swap, not a chart rebuild. -->
 <script src="../dist/ssindicators.js"></script>
 <script src="../dist/sschart.js"></script>
 <script src="../dist/sschartui.js"></script>
+<script src="../dist/chart-examples.js"></script>
 <script src="./demo-shared.js"></script>
+<script src="./demo-fullscreen.js"></script>
 <script src="./demo-backfill.js"></script>
 </body>
 </html>

@@ -2,25 +2,23 @@ import { expect, test } from '@playwright/test';
 
 test('edits inputs, source, pane, scale and every output through the controller', async ({ page }) => {
     await page.goto('/demo/terminal.html');
-    await page.waitForFunction(() => (
-        (window as any)._indicatorController?.indicators().length >= 2
-    ));
-
     await page.locator('#addIndicatorBtn').click();
+    await expect(page.locator('.active-indicator-item')).toHaveCount(2);
     await expect(page.locator('.indicator-category-tab')).toHaveCount(11);
     await expect(page.locator('.indicator-category-tab')).toContainText([
         'All', 'Favorites', 'Trend', 'Momentum', 'Volatility', 'Volume', 'Price',
         'Support & Resistance', 'Market Strength', 'Cycle', 'Statistical',
     ]);
     await page.locator('.indicator-search-input').fill('ao');
-    await expect(page.locator('.indicator-list-item')).toHaveCount(1);
-    await expect(page.locator('.indicator-list-item')).toHaveAttribute(
+    const visibleItems = page.locator('.indicator-list-item:visible');
+    await expect(visibleItems).toHaveCount(1);
+    await expect(visibleItems).toHaveAttribute(
         'data-id',
         'AwesomeOscillator',
     );
-    await page.locator('.indicator-favorite-toggle').click();
+    await visibleItems.locator('.indicator-favorite-toggle').click();
     await page.locator('.indicator-category-tab[data-group="__favorites__"]').click();
-    await expect(page.locator('.indicator-list-item')).toHaveCount(1);
+    await expect(visibleItems).toHaveCount(1);
     await page.locator('.indicator-category-tab[data-group="All"]').click();
     await page.locator('.indicator-search-input').fill('');
     const firstActive = page.locator('.active-indicator-item').first();
@@ -52,27 +50,18 @@ test('edits inputs, source, pane, scale and every output through the controller'
     await page.locator('.indicator-save-btn').click();
 
     await expect(page.locator('.indicator-editor-error')).toBeHidden();
-    const state = await page.evaluate(() => {
-        const indicator = (window as any)._indicatorController.indicators()[0];
-        return {
-            parameters: indicator.parameters,
-            source: indicator.source,
-            paneId: indicator.paneId,
-            priceScaleId: indicator.priceScaleId,
-            output: indicator.outputs[0],
-        };
-    });
-    expect(state.parameters.length).toBe(21);
-    expect(state.source.kind).toBe('indicator-output');
-    expect(state.paneId).toBe(targetPane);
-    expect(state.priceScaleId).toBe('left');
-    expect(state.output.style).toMatchObject({
-        color: '#123456',
-        lineWidth: 3,
-        lineStyle: 2,
-        precision: 4,
-        visible: false,
-    });
+    // Reopen from the active list so we inspect the saved configuration, not unsaved fields.
+    const reopen = () => page.locator('.active-indicator-edit').filter({ hasText: 'Bollinger' }).click();
+    await reopen();
+    await expect(page.locator('[data-parameter-id="length"]')).toHaveValue('21');
+    await expect(page.locator('.indicator-source-select')).toHaveValue(derivedSource!);
+    await expect(page.locator('.indicator-target-select')).toHaveValue(targetPane!);
+    await expect(page.locator('.indicator-scale-select')).toHaveValue('left');
+    await expect(output.locator('.indicator-output-color')).toHaveValue('#123456');
+    await expect(output.locator('.indicator-output-width')).toHaveValue('3');
+    await expect(output.locator('.indicator-output-line-style')).toHaveValue('2');
+    await expect(output.locator('.indicator-output-precision')).toHaveValue('4');
+    await expect(output.locator('.indicator-output-visible')).not.toBeChecked();
 
     await page.locator('.indicator-template-name').fill('Bands 21');
     await page.locator('.indicator-template-create-btn').click();
@@ -82,9 +71,9 @@ test('edits inputs, source, pane, scale and every output through the controller'
     await page.locator('.indicator-template-select').selectOption({ label: 'Bands 21' });
     await page.locator('.indicator-template-apply-btn').click();
     await expect(page.locator('[data-parameter-id="length"]')).toHaveValue('21');
-    await expect.poll(() => page.evaluate(() => (
-        (window as any)._indicatorController.indicators()[0].parameters.length
-    ))).toBe(21);
+    await reopen();
+    await expect(page.locator('[data-parameter-id="length"]')).toHaveValue('21');
+    await page.locator('.indicator-template-select').selectOption({ label: 'Bands 21' });
     await page.locator('.indicator-template-remove-btn').click();
     await expect(page.locator('.indicator-template-select option')).toHaveCount(1);
 });

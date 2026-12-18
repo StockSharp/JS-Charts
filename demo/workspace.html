@@ -1,0 +1,93 @@
+<header class="work-head">
+  <a class="wordmark" href="./index.html" aria-label="StockSharp demos"><img src="./favicon.svg" width="31" height="31" alt=""><span>StockSharp</span></a>
+  <nav aria-label="Demos">
+    <a href="./terminal.html?drawings" class="brand-link">Chart</a>
+    <a href="./performance.html">Performance</a>
+    <a href="./trading.html" data-nav="terminal">Terminal <i class="bi bi-arrow-up-right"></i></a>
+  </nav>
+  <div class="render-mode">
+    <output id="rendererStatus" for="rendererMode" aria-live="polite"></output>
+    <label class="work-picker"><select id="rendererMode" aria-label="Series renderer">
+      <option value="auto">Auto</option>
+      <option value="webgpu">WebGPU</option>
+      <option value="webgl2">WebGL2</option>
+      <option value="canvas">Canvas</option>
+    </select><i class="bi bi-chevron-down"></i></label>
+  </div>
+  <button id="themeBtn" class="icon-action" aria-label="Switch theme" title="Switch theme"><i class="bi bi-moon"></i></button>
+</header>
+<div class="work-tools" role="group" aria-label="Drawing tools">
+  <button id="quickPen" data-tool="freehand" aria-pressed="false" title="Freehand pen"><i class="bi bi-pencil"></i>Pen</button>
+  <button id="quickMarker" data-tool="highlighter" aria-pressed="false" title="Highlighter"><i class="bi bi-highlighter"></i>Highlighter</button>
+  <label class="work-picker tool-picker">
+    <select id="drawTool" aria-label="Choose a drawing tool"><option value="">All tools</option></select>
+    <i class="bi bi-chevron-down"></i>
+  </label>
+  <span class="divider"></span>
+  <button class="icon-action" id="drawUndo" aria-label="Undo" title="Undo"><i class="bi bi-arrow-counterclockwise"></i></button>
+  <button class="icon-action" id="drawRedo" aria-label="Redo" title="Redo"><i class="bi bi-arrow-clockwise"></i></button>
+  <button class="icon-action" id="drawDelete" aria-label="Delete selected drawing" title="Delete selected drawing"><i class="bi bi-trash3"></i></button>
+  <button id="drawClear" title="Clear drawings">Clear</button>
+  <span class="flex-gap"></span>
+  <button id="drawBtn" aria-expanded="false" aria-controls="drawTools" title="Toggle examples"><i class="bi bi-layout-sidebar-reverse"></i>Examples</button>
+</div>
+<div class="work-foot">
+  <div class="ranges" role="group" aria-label="Visible history">
+    <button data-range="7">1W</button><button data-range="30">1M</button><button data-range="90">3M</button><button id="fitBtn" data-range="0" title="Fit all data">All</button>
+  </div>
+  <span id="drawStatus" role="status"></span>
+  <button id="drawFinish" hidden>Finish</button>
+  <button id="drawCancel" hidden>Cancel</button>
+  <span class="data-source">Simulated daily prices</span>
+</div>
+<aside class="example-rail" id="drawTools" aria-label="Examples">
+  <div class="rail-section chart-links">
+    <h2>Chart examples</h2>
+    <label class="work-picker example-picker">
+      <select id="chartExample" aria-label="Chart examples"><option value="">Chart examples</option></select>
+      <i class="bi bi-chevron-down"></i>
+    </label>
+    <nav aria-label="Chart examples">
+      <a href="./orderflow.html?mode=footprint"><i class="bi bi-grid-3x3"></i>Footprint</a>
+      <a href="./orderflow.html?mode=profile"><i class="bi bi-bar-chart-steps"></i>Volume profile</a>
+      <a href="./orderflow.html?mode=tpo"><i class="bi bi-fonts"></i>Market profile (TPO)</a>
+      <a href="?indicators=overlay"><i class="bi bi-graph-up"></i>Indicators · one pane</a>
+      <a href="?indicators=panes"><i class="bi bi-view-stacked"></i>Indicators · four panes</a>
+      <a href="?indicators=classic"><i class="bi bi-bar-chart-line"></i>Classic chart</a>
+      <a href="./trading.html?orders"><i class="bi bi-arrow-left-right"></i>Order editing</a>
+      <a href="./backfill.html"><i class="bi bi-clock-history"></i>History backfill</a>
+    </nav>
+  </div>
+  <div class="rail-section">
+    <label class="work-picker example-picker">
+      <select id="drawExample" aria-label="Load an example">
+        <option value="">Drawings</option>
+        <option value="waves">Elliott waves</option>
+        <option value="harmonic">Harmonic XABCD</option>
+        <option value="fork">Andrews pitchfork</option>
+        <option value="channel">Parallel channel</option>
+        <option value="arc">Three-point arc</option>
+        <option value="fib">Fibonacci arcs</option>
+      </select><i class="bi bi-chevron-down"></i>
+    </label>
+    <div class="example-list">
+      <button data-example="waves"><svg viewBox="0 0 52 28"><path d="M2 25 10 14 16 21 26 5 31 12 38 3"/><path class="second" d="m38 3 4 11 4-5 5 13"/></svg>Elliott waves</button>
+      <button data-example="harmonic"><svg viewBox="0 0 52 28"><path d="M3 24 13 3 27 19 39 7 49 24 27 19 3 24 M13 3 39 7" class="fill"/></svg>Harmonic XABCD</button>
+      <button data-example="fork"><svg viewBox="0 0 52 28"><path d="m2 24 48-17 M8 13 40 2 M18 26 50 15 M8 13l10 13"/></svg>Andrews pitchfork</button>
+      <button data-example="channel"><svg viewBox="0 0 52 28"><path d="M3 12 49 3V16L3 25Z" class="fill"/><path stroke-dasharray="3 4" d="m3 18.5 46-9"/></svg>Parallel channel</button>
+      <button data-example="arc"><svg viewBox="0 0 52 28"><path d="M3 23 Q25-13 49 23"/><circle cx="3" cy="23" r="1.7"/><circle cx="25.5" cy="5" r="1.7"/><circle cx="49" cy="23" r="1.7"/></svg>Three-point arc</button>
+      <button data-example="fib"><svg viewBox="0 0 52 28"><path d="M3 21a24 24 0 0 1 46 0 M9 22a18 18 0 0 1 34 0 M15 23a12 12 0 0 1 22 0 M21 24a6 6 0 0 1 10 0"/></svg>Fibonacci arcs</button>
+    </div>
+  </div>
+  <div class="rail-section perf-links">
+    <h2>Performance</h2>
+    <a href="./performance.html?case=pan"><i class="bi bi-distribute-horizontal"></i>100K candles<i class="bi bi-chevron-right"></i></a>
+    <a href="./performance.html?case=stream"><i class="bi bi-activity"></i>Live updates<i class="bi bi-chevron-right"></i></a>
+    <a href="./performance.html?case=line"><i class="bi bi-graph-up"></i>1M points<i class="bi bi-chevron-right"></i></a>
+    <a data-nav="feed" href="./load.html"><i class="bi bi-list-ol"></i>Trade feed<i class="bi bi-chevron-right"></i></a>
+  </div>
+</aside>
+<div class="study-actions">
+  <button id="addIndicatorBtn" aria-label="Add indicator" title="Add indicator"><i class="bi bi-graph-up"></i><span>Indicators</span></button>
+  <button id="addPaneBtn" aria-label="Add pane" title="Add pane"><i class="bi bi-view-stacked"></i><span>Pane</span></button>
+</div>

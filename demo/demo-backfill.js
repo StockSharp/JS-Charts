@@ -6,8 +6,12 @@
 // same mechanism drives an exact footprint series in "Footprint" mode.
 (function () {
     'use strict';
-    var pal = Demo.PALETTES.dark;
-    Demo.applyCssPalette(pal);
+    var pal = Demo.bindTheme(function (next) {
+        pal = next;
+        chart.applyOptions(Demo.chartTheme(pal, { mode: 'ordinal' }));
+        lastLoaded = -1;
+        build(mode);
+    });
 
     var TICK = 0.25;
     var SMA_PERIOD = 50;
@@ -18,6 +22,7 @@
     var footprintHistory = Demo.genExactBars(2500, { tickSize: TICK, step: 3600, seed: 555 });
 
     var controller = null, priceSeries = null, mode = 'candles';
+    var drawingsReady = false;
 
     function teardown() {
         if (controller) { controller.dispose(); controller = null; }
@@ -26,6 +31,7 @@
     }
 
     function build(next) {
+        ChartExamples.setReady(false);
         teardown();
         mode = next;
         var all = mode === 'candles' ? candleHistory : footprintHistory;
@@ -49,10 +55,17 @@
             autoPrefetch: true,
         });
         controller.subscribe(onSnapshot);
+        var loadingController = controller;
         controller.setSelection({ symbol: mode === 'candles' ? 'DEMO' : 'DEMO-OF', resolution: '1h' })
             .then(function () {
+                if (controller !== loadingController) return;
                 var loaded = controller.rawData().length;
-                chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, loaded - 90), to: loaded + 3 });
+                var span = mode === 'footprint' ? Math.max(2, Math.floor((Demo.el('chart').clientWidth - 68) / 85)) : 90;
+                chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, loaded - span) - 0.5, to: loaded - 0.5 });
+                if (!drawingsReady) {
+                    ChartExamples.mount(chart, function () { return priceSeries; }, { dialog: ui.dialog });
+                    drawingsReady = true;
+                } else ChartExamples.setReady(true);
             })
             .catch(function () { /* surfaced in status */ });
     }
@@ -129,17 +142,6 @@
         },
     });
 
-    var dark = true;
-    Demo.el('themeBtn').addEventListener('click', function () {
-        dark = !dark;
-        pal = dark ? Demo.PALETTES.dark : Demo.PALETTES.light;
-        Demo.applyCssPalette(pal);
-        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-        chart.applyOptions(Demo.chartTheme(pal, { mode: 'ordinal' }));
-        lastLoaded = -1;
-        build(mode);
-        Demo.el('themeBtn').innerHTML = dark ? '&#9788; Light' : '&#9789; Dark';
-    });
 
     build('candles');
     // The overlay the page is about, added the way a reader would add it: through the engine, so it
