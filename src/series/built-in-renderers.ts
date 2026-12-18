@@ -7,6 +7,7 @@ import {
     type TimedSeriesData,
 } from './registry.js';
 import { PointFigureDataRuntime, RenkoDataRuntime } from './derived-data.js';
+import { CanvasPaintRequired, type SeriesBatch } from '../core/render/series-batch.js';
 
 type Point = TimedSeriesData & {
     open?: number;
@@ -106,7 +107,7 @@ function histogramRange(data: readonly Point[], options: Readonly<Options>): Ser
     return scan(data, (point) => [point.value!, base]);
 }
 
-function drawCandlestick(c: Context): void {
+function drawCandlestick(c: Context, batch?: SeriesBatch): void {
     const { target: ctx, options: o } = c;
     const width = Math.max(1, c.barSpacing * 0.72);
     for (const point of c.data) {
@@ -115,52 +116,77 @@ function drawCandlestick(c: Context): void {
         const up = point.close! >= point.open!;
         const body = up ? (o.upColor ?? '#31c15b') : (o.downColor ?? '#ff6d6d');
         const wick = up ? (o.wickUpColor ?? body) : (o.wickDownColor ?? body);
-        ctx.strokeStyle = wick;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(Math.round(x) + 0.5, c.priceToCoordinate(point.high!));
-        ctx.lineTo(Math.round(x) + 0.5, c.priceToCoordinate(point.low!));
-        ctx.stroke();
+        const cx = Math.round(x) + 0.5;
+        const high = c.priceToCoordinate(point.high!), low = c.priceToCoordinate(point.low!);
+        if (batch) batch.line(cx, high, cx, low, 1, wick);
+        else {
+            ctx.strokeStyle = wick;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(cx, high);
+            ctx.lineTo(cx, low);
+            ctx.stroke();
+        }
         const yOpen = c.priceToCoordinate(point.open!);
         const yClose = c.priceToCoordinate(point.close!);
         const bx = Math.round(x - width / 2);
         const bodyWidth = Math.max(1, Math.round(width));
         const top = Math.round(Math.min(yOpen, yClose));
         const height = Math.max(1, Math.round(Math.abs(yClose - yOpen)));
-        ctx.fillStyle = body;
-        ctx.fillRect(bx, top, bodyWidth, height);
+        if (batch) batch.rect(bx, top, bodyWidth, height, body);
+        else {
+            ctx.fillStyle = body;
+            ctx.fillRect(bx, top, bodyWidth, height);
+        }
         const border = up ? o.borderUpColor : o.borderDownColor;
         if (o.borderVisible !== false && border && border !== body && height > 2) {
+            if (batch) {
+                batch.rect(bx, top, bodyWidth, 1, border);
+                batch.rect(bx, top + height - 1, bodyWidth, 1, border);
+                batch.rect(bx, top + 1, 1, height - 2, border);
+                if (bodyWidth > 1) batch.rect(bx + bodyWidth - 1, top + 1, 1, height - 2, border);
+                continue;
+            }
             ctx.strokeStyle = border;
             ctx.strokeRect(bx + 0.5, top + 0.5, bodyWidth - 1, height - 1);
         }
     }
 }
 
-function drawBar(c: Context): void {
+function drawBar(c: Context, batch?: SeriesBatch): void {
     const { target: ctx, options: o } = c;
     const tick = Math.max(2, c.barSpacing * 0.36);
-    ctx.lineWidth = Math.max(1, Math.min(3, c.barSpacing * 0.12));
+    const width = Math.max(1, Math.min(3, c.barSpacing * 0.12));
+    if (!batch) ctx.lineWidth = width;
     for (const point of c.data) {
         if (![point.open, point.high, point.low, point.close].every(Number.isFinite)) continue;
         const x = Math.round(c.timeToCoordinate(point.time)) + 0.5;
-        ctx.strokeStyle = point.close! >= point.open!
+        const color = point.close! >= point.open!
             ? (o.upColor ?? '#00c853')
             : (o.downColor ?? '#ff3d57');
+        const high = c.priceToCoordinate(point.high!), low = c.priceToCoordinate(point.low!);
+        const open = c.priceToCoordinate(point.open!), close = c.priceToCoordinate(point.close!);
+        if (batch) {
+            batch.line(x, high, x, low, width, color);
+            batch.line(x - tick, open, x, open, width, color);
+            batch.line(x, close, x + tick, close, width, color);
+            continue;
+        }
+        ctx.strokeStyle = color;
         ctx.beginPath();
-        ctx.moveTo(x, c.priceToCoordinate(point.high!));
-        ctx.lineTo(x, c.priceToCoordinate(point.low!));
-        ctx.moveTo(x - tick, c.priceToCoordinate(point.open!));
-        ctx.lineTo(x, c.priceToCoordinate(point.open!));
-        ctx.moveTo(x, c.priceToCoordinate(point.close!));
-        ctx.lineTo(x + tick, c.priceToCoordinate(point.close!));
+        ctx.moveTo(x, high);
+        ctx.lineTo(x, low);
+        ctx.moveTo(x - tick, open);
+        ctx.lineTo(x, open);
+        ctx.moveTo(x, close);
+        ctx.lineTo(x + tick, close);
         ctx.stroke();
     }
 }
 
 
 
-function drawRenko(c: Context): void {
+function drawRenko(c: Context, batch?: SeriesBatch): void {
     const { target: ctx, options: o } = c;
     const width = c.allData.length > 1
         ? Math.max(2, Math.abs(c.timeToCoordinate(c.allData[1].time)
@@ -171,12 +197,17 @@ function drawRenko(c: Context): void {
         const x = c.timeToCoordinate(point.time);
         const top = c.priceToCoordinate(point.high!);
         const bottom = c.priceToCoordinate(point.low!);
-        ctx.fillStyle = point.close! >= point.open! ? (o.upColor ?? '#00c853') : (o.downColor ?? '#ff3d57');
-        ctx.fillRect(x - width / 2, Math.min(top, bottom), width, Math.max(1, Math.abs(bottom - top)));
+        const color = point.close! >= point.open! ? (o.upColor ?? '#00c853') : (o.downColor ?? '#ff3d57');
+        const height = Math.max(1, Math.abs(bottom - top));
+        if (batch) batch.rect(x - width / 2, Math.min(top, bottom), width, height, color);
+        else {
+            ctx.fillStyle = color;
+            ctx.fillRect(x - width / 2, Math.min(top, bottom), width, height);
+        }
     }
 }
 
-function drawPointFigure(c: Context): void {
+function drawPointFigure(c: Context, batch?: SeriesBatch): void {
     const { target: ctx, options: o } = c;
     const box = finite(c.metadata.box, 1);
     if (!(box > 0) || c.allData.length === 0) return;
@@ -186,17 +217,25 @@ function drawPointFigure(c: Context): void {
     const boxPixels = Math.abs(c.priceToCoordinate(c.priceRange.min + box)
         - c.priceToCoordinate(c.priceRange.min));
     const radius = Math.max(2, Math.min(width * 0.4, boxPixels * 0.45));
-    ctx.lineWidth = 1.5;
+    if (!batch) ctx.lineWidth = 1.5;
     for (const point of c.data) {
         if (![point.open, point.high, point.low, point.close].every(Number.isFinite)) continue;
         const center = c.timeToCoordinate(point.time);
         const rising = point.close! >= point.open!;
-        ctx.strokeStyle = rising ? (o.upColor ?? '#00c853') : (o.downColor ?? '#ff3d57');
+        const color = rising ? (o.upColor ?? '#00c853') : (o.downColor ?? '#ff3d57');
+        if (!batch) ctx.strokeStyle = color;
         // The loop is inclusive of high and each mark is centred half a box above its value, so the
         // last mark sat at high + box/2 -- outside the [low, high] the same definition reports to
         // autoscale. Stop a box short: the final mark centres on high - box/2, inside the column.
         for (let value = point.low!; value <= point.high! - box + 1e-6; value += box) {
             const y = c.priceToCoordinate(value + box / 2);
+            if (batch) {
+                if (rising) {
+                    batch.line(center - radius, y - radius, center + radius, y + radius, 1.5, color);
+                    batch.line(center + radius, y - radius, center - radius, y + radius, 1.5, color);
+                } else batch.circle(center, y, radius + 0.75, color, radius - 0.75);
+                continue;
+            }
             ctx.beginPath();
             if (rising) {
                 ctx.moveTo(center - radius, y - radius); ctx.lineTo(center + radius, y + radius);
@@ -209,7 +248,7 @@ function drawPointFigure(c: Context): void {
     }
 }
 
-function drawHistogram(c: Context): void {
+function drawHistogram(c: Context, batch?: SeriesBatch): void {
     const { target: ctx, options: o } = c;
     const width = Math.max(1, c.barSpacing * 0.8 - 1);
     const base = c.priceToCoordinate(finite(o.base, 0));
@@ -217,12 +256,17 @@ function drawHistogram(c: Context): void {
         if (!Number.isFinite(point.value)) continue;
         const x = c.timeToCoordinate(point.time);
         const y = c.priceToCoordinate(point.value!);
-        ctx.fillStyle = point.color ?? o.color ?? '#4aa3ff';
-        ctx.fillRect(x - width / 2, Math.min(y, base), width, Math.max(1, Math.abs(y - base)));
+        const color = histogramColor(point, o);
+        const height = Math.max(1, Math.abs(y - base));
+        if (batch) batch.rect(x - width / 2, Math.min(y, base), width, height, color);
+        else {
+            ctx.fillStyle = color;
+            ctx.fillRect(x - width / 2, Math.min(y, base), width, height);
+        }
     }
 }
 
-function drawBand(c: Context): void {
+function drawBand(c: Context, batch?: SeriesBatch): void {
     const { target: ctx, options: o } = c;
     const points = c.data.filter((point) => Number.isFinite(point.upper) && Number.isFinite(point.lower));
     if (points.length === 0) return;
@@ -231,15 +275,22 @@ function drawBand(c: Context): void {
             const point = points[index];
             const next = points[index + 1];
             const positive = point.upper! + next.upper! >= point.lower! + next.lower!;
+            const fill = positive
+                ? (o.positiveFillColor ?? o.fillColor ?? 'rgba(50,205,50,0.16)')
+                : (o.negativeFillColor ?? o.fillColor ?? 'rgba(255,61,87,0.16)');
+            if (batch) {
+                batch.fill(c.timeToCoordinate(point.time), c.priceToCoordinate(point.upper!),
+                    c.timeToCoordinate(next.time), c.priceToCoordinate(next.upper!),
+                    c.priceToCoordinate(point.lower!), c.priceToCoordinate(next.lower!), fill);
+                continue;
+            }
             ctx.beginPath();
             ctx.moveTo(c.timeToCoordinate(point.time), c.priceToCoordinate(point.upper!));
             ctx.lineTo(c.timeToCoordinate(next.time), c.priceToCoordinate(next.upper!));
             ctx.lineTo(c.timeToCoordinate(next.time), c.priceToCoordinate(next.lower!));
             ctx.lineTo(c.timeToCoordinate(point.time), c.priceToCoordinate(point.lower!));
             ctx.closePath();
-            ctx.fillStyle = positive
-                ? (o.positiveFillColor ?? o.fillColor ?? 'rgba(50,205,50,0.16)')
-                : (o.negativeFillColor ?? o.fillColor ?? 'rgba(255,61,87,0.16)');
+            ctx.fillStyle = fill;
             ctx.fill();
         }
     }
@@ -248,6 +299,10 @@ function drawBand(c: Context): void {
         if (o[`${prefix}LineVisible`] === false) return;
         const width = finite(o[`${prefix}LineWidth`], finite(o.lineWidth, 1));
         const style = finite(o[`${prefix}LineStyle`], finite(o.lineStyle, 0));
+        if (batch) {
+            appendLine(batch, c, points, key, width, style, color);
+            return;
+        }
         ctx.beginPath();
         points.forEach((point, index) => {
             const x = c.timeToCoordinate(point.time);
@@ -264,17 +319,46 @@ function drawBand(c: Context): void {
     drawBoundary('lower', o.lowerColor ?? o.color ?? '#FF1493');
 }
 
-function drawLineLike(c: Context, area: boolean): void {
+function appendLine(batch: SeriesBatch, c: Context, points: readonly Point[], key: 'value' | 'upper' | 'lower',
+                    width: number, style: number, color: string): void {
+    if (style !== 0 || width <= 0) throw new CanvasPaintRequired();
+    let x = c.timeToCoordinate(points[0].time), y = c.priceToCoordinate(points[0][key]!);
+    for (let i = 1; i < points.length; i++) {
+        const nx = c.timeToCoordinate(points[i].time), ny = c.priceToCoordinate(points[i][key]!);
+        batch.line(x, y, nx, ny, width, color, true);
+        x = nx; y = ny;
+    }
+}
+
+function drawLineLike(c: Context, area: boolean, batch?: SeriesBatch): void {
     const { target: ctx, options: o, pane } = c;
     const points = c.data.filter((point) => Number.isFinite(point.value));
     if (points.length === 0) return;
     const color = o.lineColor ?? o.color ?? '#89b4ff';
     const width = finite(o.lineWidth, area ? 2 : 1);
+    const top = o.topColor ?? 'rgba(74,163,255,0.35)';
+    const bottom = o.bottomColor ?? 'rgba(74,163,255,0.02)';
+    const radius = Math.max(1, finite(o.pointMarkersRadius, 3));
+    if (batch) {
+        if (area) {
+            for (let i = 1; i < points.length; i++) {
+                batch.fill(c.timeToCoordinate(points[i - 1].time), c.priceToCoordinate(points[i - 1].value!),
+                    c.timeToCoordinate(points[i].time), c.priceToCoordinate(points[i].value!),
+                    pane.bottom, pane.bottom, top, bottom);
+            }
+        }
+        if (o.lineVisible !== false) appendLine(batch, c, points, 'value', width, finite(o.lineStyle, 0), color);
+        if (o.pointMarkersVisible) {
+            for (const point of points)
+                batch.circle(c.timeToCoordinate(point.time), c.priceToCoordinate(point.value!), radius, color);
+        }
+        return;
+    }
     ctx.lineJoin = 'round';
     if (area) {
         const gradient = ctx.createLinearGradient(0, pane.top, 0, pane.bottom);
-        gradient.addColorStop(0, o.topColor ?? 'rgba(74,163,255,0.35)');
-        gradient.addColorStop(1, o.bottomColor ?? 'rgba(74,163,255,0.02)');
+        gradient.addColorStop(0, top);
+        gradient.addColorStop(1, bottom);
         ctx.beginPath();
         points.forEach((point, index) => {
             const x = c.timeToCoordinate(point.time);
@@ -301,7 +385,6 @@ function drawLineLike(c: Context, area: boolean): void {
         ctx.setLineDash([]);
     }
     if (o.pointMarkersVisible) {
-        const radius = Math.max(1, finite(o.pointMarkersRadius, 3));
         ctx.fillStyle = color;
         for (const point of points) {
             ctx.beginPath();
@@ -312,9 +395,30 @@ function drawLineLike(c: Context, area: boolean): void {
 }
 
 
+type BuiltInDraw = (context: Context, batch?: SeriesBatch) => void;
+// Match renderer identity: replacing a built-in in a registry must also
+// replace its rendering when the chart runs in a GPU mode.
+const accelerated = new WeakMap<object, BuiltInDraw>();
+
+export function isBuiltInRenderer(renderer: object): boolean { return accelerated.has(renderer); }
+
+export function appendBuiltInSeries(renderer: object, context: SeriesRendererContext, batch: SeriesBatch): boolean {
+    const render = accelerated.get(renderer);
+    if (!render) return false;
+    const start = batch.count;
+    try {
+        render(context as Context, batch);
+        return true;
+    } catch (error) {
+        batch.count = start;
+        if (!(error instanceof CanvasPaintRequired)) throw error;
+        return false;
+    }
+}
+
 function definition(
     type: string,
-    draw: (context: Context) => void,
+    draw: BuiltInDraw,
     priceRange: (data: readonly Point[], options: Readonly<Options>) => SeriesPriceRange | null,
     priceValue: (point: Point, options: Readonly<Options>) => number | null,
     dataPadding = 1,
@@ -333,6 +437,7 @@ function definition(
         colorAt,
         magnetValues: extras.magnetValues,
     });
+    accelerated.set(renderer, draw);
     return Object.freeze({
         type,
         defaultOptions: Object.freeze({}) as Options,
@@ -384,9 +489,9 @@ export const builtInSeriesDefinitions = [
         { magnetValues: ohlcMagnetValues }),
     definition('Bar', drawBar, ohlcRange, ohlcValue, 1, candleColor,
         { magnetValues: ohlcMagnetValues }),
-    definition('Line', (context) => drawLineLike(context, false), valueRange, singleValue),
+    definition('Line', (context, batch) => drawLineLike(context, false, batch), valueRange, singleValue),
     definition('Histogram', drawHistogram, histogramRange, singleValue, 1, histogramColor),
-    definition('Area', (context) => drawLineLike(context, true), valueRange, singleValue),
+    definition('Area', (context, batch) => drawLineLike(context, true, batch), valueRange, singleValue),
     definition('Band', drawBand, bandRange, (point) => Number.isFinite(point.upper) ? point.upper! : null,
         1, defaultColor, { magnetValues: bandMagnetValues }),
     definition('PointFigure', drawPointFigure, ohlcRange, ohlcValue, 1, candleColor,

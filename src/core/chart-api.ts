@@ -86,6 +86,8 @@ import {
     scaleToPrice,
 } from './scale/price-transform.js';
 import { registerBuiltInSeries } from '../series/built-in-renderers.js';
+import { SeriesCompositor, validateRenderer, type ChartRenderer, type ChartRendererInfo } from './render/series-compositor.js';
+export type { ChartRenderer, ChartRendererInfo } from './render/series-compositor.js';
 import { preparePointFigureData, prepareRenkoData } from '../series/derived-data.js';
 import {
     seriesRendererRegistry,
@@ -334,6 +336,8 @@ export interface TimeScaleOptions {
 }
 
 export interface ChartOptions {
+    /** Series backend. Defaults to canvas. Auto tries WebGPU, WebGL2 and then Canvas. */
+    renderer?: ChartRenderer;
     width?: number; height?: number;
     autoSize?: boolean;       // observe the host with ResizeObserver and re-fit
     commandHistoryLimit?: number;
@@ -1052,6 +1056,9 @@ export interface IChartApi {
     unsubscribeOrderPlace(cb: OrderPlaceListener): void;
     draggingLine(): IPriceLine | null;
     options(): Readonly<ChartOptions>;
+    rendererInfo(): ChartRendererInfo;
+    /** Reports changes after the base frame is drawn. Returns an unsubscribe function. */
+    subscribeRendererChange(callback: (info: ChartRendererInfo) => void): () => void;
     applyOptions(patch: ChartOptions): void;
     resize(width: number, height: number): void;
     takeScreenshot(): HTMLCanvasElement;
@@ -1221,6 +1228,7 @@ class ChartImpl implements IChartApi {
 
     private readonly disposables = new DisposableStore();
     private readonly renderScheduler: RenderScheduler;
+    private readonly compositor: SeriesCompositor;
     private readonly primitiveHost: PrimitiveHost;
     private readonly primitiveRoutes = new WeakMap<IChartPrimitive, PrimitiveRoute>();
     private readonly hitTestEngine = new HitTestEngine();
@@ -1303,6 +1311,7 @@ class ChartImpl implements IChartApi {
     };
 
     constructor(host: HTMLElement, opts: ChartOptions) {
+        validateRenderer(opts.renderer ?? 'canvas');
         this.host = host;
         this.opts = { ...opts, timeScale: normalizeTimeScaleOptions(opts.timeScale) };
         this.paneApis.set(this.model.mainPane.id, new PaneApi(this, this.model.mainPane));
@@ -1343,6 +1352,7 @@ class ChartImpl implements IChartApi {
         this.overlayCtx = overlayCtx;
         this.ctx = baseCtx;
         this.renderScheduler = this.disposables.add(new RenderScheduler((dirty) => this.draw(dirty)));
+        this.compositor = this.disposables.add(new SeriesCompositor(() => this.scheduleDraw(RenderDirty.Base)));
         this.primitiveHost = this.disposables.add(new PrimitiveHost(() => this.scheduleDraw(RenderDirty.All)));
         this.commands = new CommandStack(this.opts.commandHistoryLimit ?? 100);
         this.interactionController = new InteractionController((snapshot) => {
@@ -1392,6 +1402,7 @@ class ChartImpl implements IChartApi {
             const sm = this.opts.leftPriceScale.scaleMargins;
             this.model.mainPane.priceScale('left').setMargins(sm);
         }
+        this.compositor.configure(opts.renderer ?? 'canvas');
     }
 
     // ---- public-ish (IChartApi) -------------------------------------
@@ -1923,8 +1934,14 @@ class ChartImpl implements IChartApi {
         this.scheduleDraw(RenderDirty.Overlay);
     }
     options(): Readonly<ChartOptions> { return cloneChartOptions(this.opts); }
+    rendererInfo(): ChartRendererInfo { return this.compositor.info(); }
+    subscribeRendererChange(callback: (info: ChartRendererInfo) => void): () => void {
+        this.assertAlive();
+        return this.compositor.subscribe(callback);
+    }
     applyOptions(patch: ChartOptions): void {
         this.assertAlive();
+        if (patch.renderer !== undefined) validateRenderer(patch.renderer);
         const timeScale = patch.timeScale === undefined
             ? undefined
             : normalizeTimeScaleOptions({ ...this.opts.timeScale, ...patch.timeScale });
@@ -1933,6 +1950,7 @@ class ChartImpl implements IChartApi {
         // vertLines and the colour of horzLines itself -- and the file's own advice to toggle
         // crosshair.horzLine.visible during an order drag silently reset the rest of the crosshair.
         Object.assign(this.opts, mergeOptionGroups(this.opts as Record<string, unknown>, patch as Record<string, unknown>, false));
+        if (patch.renderer !== undefined) this.compositor.configure(patch.renderer);
         if (timeScale !== undefined) {
             this.opts.timeScale = timeScale;
             this.sessionProjectionCache = null;
@@ -2700,6 +2718,7 @@ class ChartImpl implements IChartApi {
     }
 
     private drawBase(): void {
+        this.compositor.beginFrame();
         const ctx = this.baseCtx;
         this.ctx = ctx;
         this.primitiveHost.updateAllViews();
@@ -2776,6 +2795,7 @@ class ChartImpl implements IChartApi {
                     : (sid === 'left' && hasLeft ? lb : this.priceBounds(sid, pane));
                 this.drawSeries(s, sb);
             }
+            this.compositor.flush(ctx, this.dpr);
             this.drawPrimitivePaneViews(paneApi, primitiveTarget, PrimitiveZOrder.Normal);
             this.drawAxes(hasRight ? rb : null, hasLeft ? lb : null, last);
             this.drawPriceTags(rb, lb);
@@ -2796,6 +2816,7 @@ class ChartImpl implements IChartApi {
             ctx.fillRect(splitter.rect.x, y, splitter.rect.width, 1);
         }
         this.activatePane(this.model.mainPane);
+        this.compositor.endFrame();
     }
 
     private primitivePaneGeometry(rect: PaneLayoutRect, isLast: boolean): PrimitivePaneGeometry {
@@ -3197,9 +3218,7 @@ class ChartImpl implements IChartApi {
             timeToCoordinate: (time) => this.timeToX(time),
             priceToCoordinate: (price) => this.valueToY(price, b, s),
         };
-        this.ctx.save();
-        try { s.definition.renderer.draw(context); }
-        finally { this.ctx.restore(); }
+        this.compositor.draw(s.definition.renderer, context, this.dpr, () => s.definition.renderer.draw(context));
     }
 
     private axisTimeFormatter(): TimeAxisFormatter {

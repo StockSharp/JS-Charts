@@ -4,7 +4,7 @@
 [![npm version](https://img.shields.io/npm/v/%40stocksharp%2Fchart.svg)](https://www.npmjs.com/package/@stocksharp/chart)
 [![License](https://img.shields.io/badge/license-StockSharp%20EULA-c8202f.svg)](LICENSE)
 
-**StockSharp JS Trading Charts** is a canvas trading-chart engine: one chart owns
+**StockSharp JS Trading Charts** supports Canvas, WebGPU and WebGL2. One chart owns
 native panes and a single time axis, with custom series, primitives, indicators,
 exact order flow (footprint / volume profile / TPO) and a broker-agnostic trading
 layer — published as a typed ESM package and the `SSChart` global.
@@ -134,7 +134,7 @@ indicator dialog with it, and with the dialog the whole indicator catalogue.
 
 ```
 src/index.ts          public ESM entry (createChart, addSeries, timeScale, …)
-src/core/             the chart engine (canvas render, panes, scales, hit-test)
+src/core/             the chart engine (Canvas, WebGPU, WebGL2, panes, scales, hit-test)
 src/chart/            the UI layer, published as @stocksharp/chart/ui:
   ui.ts               its public entry point
   chart-host.ts       what a module asks of its page: translate, format, notify, modal

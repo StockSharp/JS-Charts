@@ -1267,6 +1267,8 @@ import { type ICommandStack } from './interaction/command-stack.js';
 import { type InteractionStateSnapshot } from './interaction/interaction-controller.js';
 import type { IChartPrimitive, PrimitiveAttachOptions, PrimitiveInteractionOptions, PrimitiveHitTestRole as PrimitiveHitTestRoleValue, PrimitiveZOrder as PrimitiveZOrderValue } from './primitives/primitive-api.js';
 import type { TimeRange } from './scale/time-scale.js';
+import { type ChartRenderer, type ChartRendererInfo } from './render/series-compositor.js';
+export type { ChartRenderer, ChartRendererInfo } from './render/series-compositor.js';
 import { type SeriesDefinition, type TimedSeriesData } from '../series/registry.js';
 export type { TimeRange } from './scale/time-scale.js';
 export type { PaneOptions, PaneState } from './model/pane-model.js';
@@ -1446,6 +1448,8 @@ export interface TimeScaleOptions {
     formatter?: TimeScaleFormatter;
 }
 export interface ChartOptions {
+    /** Series backend. Defaults to canvas. Auto tries WebGPU, WebGL2 and then Canvas. */
+    renderer?: ChartRenderer;
     width?: number;
     height?: number;
     autoSize?: boolean;
@@ -1703,6 +1707,9 @@ export interface IChartApi {
     unsubscribeOrderPlace(cb: OrderPlaceListener): void;
     draggingLine(): IPriceLine | null;
     options(): Readonly<ChartOptions>;
+    rendererInfo(): ChartRendererInfo;
+    /** Reports changes after the base frame is drawn. Returns an unsubscribe function. */
+    subscribeRendererChange(callback: (info: ChartRendererInfo) => void): () => void;
     applyOptions(patch: ChartOptions): void;
     resize(width: number, height: number): void;
     takeScreenshot(): HTMLCanvasElement;
@@ -2155,6 +2162,51 @@ export interface IChartPrimitive {
     onPointerMove?(event: PrimitiveInteractionEvent): void;
     onPointerUp?(event: PrimitiveInteractionEvent): void;
     onPointerCancel?(event: PrimitiveInteractionEvent): void;
+}
+
+// Public API module: core/render/series-compositor.d.ts
+import type { SeriesRendererContext } from '../../series/registry.js';
+export type ChartRenderer = 'canvas' | 'auto' | 'webgpu' | 'webgl2';
+export interface ChartRendererInfo {
+    readonly requested: ChartRenderer;
+    readonly active: Exclude<ChartRenderer, 'auto'>;
+    readonly initializing: boolean;
+    /** Diagnostic when a preferred backend could not run. */
+    readonly reason: string | null;
+    /** Visible series and GPU submissions in the most recent base frame. */
+    readonly gpuSeries: number;
+    readonly canvasSeries: number;
+    readonly drawCalls: number;
+}
+export declare function validateRenderer(mode: ChartRenderer): void;
+export declare class SeriesCompositor {
+    private readonly redraw;
+    private requested;
+    private initializing;
+    private reason;
+    private generation;
+    private device;
+    private batch;
+    private readonly frame;
+    private pane;
+    private readonly pending;
+    private readonly listeners;
+    private previous;
+    private gpuSeries;
+    private canvasSeries;
+    private drawCalls;
+    constructor(redraw: () => void);
+    info(): ChartRendererInfo;
+    subscribe(callback: (info: ChartRendererInfo) => void): () => void;
+    configure(mode: ChartRenderer): void;
+    private startWebGPU;
+    private startWebGL;
+    private fail;
+    beginFrame(): void;
+    draw(renderer: object, context: SeriesRendererContext, dpr: number, canvasDraw: () => void): void;
+    flush(ctx: CanvasRenderingContext2D, dpr: number): void;
+    endFrame(): void;
+    dispose(): void;
 }
 
 // Public API module: core/scale/price-scale.d.ts
