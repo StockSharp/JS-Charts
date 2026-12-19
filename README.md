@@ -35,6 +35,8 @@ without a chart.
 
 ## Quick start
 
+### With npm
+
 ```sh
 npm install @stocksharp/chart
 ```
@@ -42,17 +44,39 @@ npm install @stocksharp/chart
 ```ts
 import { createChart, CandlestickSeries } from '@stocksharp/chart';
 
-const chart = createChart(document.getElementById('chart'));
+const container = document.createElement('div');
+document.body.append(container);
+const chart = createChart(container);
 const candles = chart.addSeries(CandlestickSeries, {});
 candles.setData([{ time: 1, open: 100, high: 102, low: 99, close: 101 }]);
 ```
 
-Or drop in the global build from a CDN — no bundler required:
+### Without a bundler
+
+Save this example as `index.html` and open it in a browser. Load Indicators
+before Chart. The browser build reads `SSIndicators` at startup, even when
+the chart only displays candles.
 
 ```html
-<script src="https://unpkg.com/@stocksharp/chart"></script>
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StockSharp candlestick chart</title>
+<div id="chart"></div>
+<script src="https://unpkg.com/@stocksharp/indicators@4.0.0/dist/ssindicators.js"></script>
+<script src="https://unpkg.com/@stocksharp/chart@2.8.0/dist/sschart.js"></script>
 <script>
   const chart = SSChart.createChart(document.getElementById('chart'));
+  const candles = chart.addSeries(SSChart.CandlestickSeries, {});
+  // Hourly candles with Unix timestamps in seconds.
+  candles.setData([
+    { time: 1704186000, open: 100, high: 104, low: 99, close: 103 },
+    { time: 1704189600, open: 103, high: 105, low: 101, close: 102 },
+    { time: 1704193200, open: 102, high: 106, low: 100, close: 105 },
+    { time: 1704196800, open: 105, high: 108, low: 104, close: 107 },
+    { time: 1704200400, open: 107, high: 109, low: 103, close: 104 },
+  ]);
+  // Leave half an hour on each side so both end candles fit.
+  chart.timeScale().setVisibleRange({ from: 1704184200, to: 1704202200 });
 </script>
 ```
 
@@ -91,10 +115,10 @@ a second copy, because a chart matches a series definition by identity and a
 definition from a second copy is one it does not know.
 
 ```html
-<script src="https://unpkg.com/@stocksharp/indicators"></script>
-<script src="https://unpkg.com/@stocksharp/chart"></script>
-<script src="https://unpkg.com/@stocksharp/chart/dist/sschartui.js"></script>
-<link rel="stylesheet" href="https://unpkg.com/@stocksharp/chart/styles/chart-ui.css" />
+<script src="https://unpkg.com/@stocksharp/indicators@4.0.0/dist/ssindicators.js"></script>
+<script src="https://unpkg.com/@stocksharp/chart@2.8.0/dist/sschart.js"></script>
+<script src="https://unpkg.com/@stocksharp/chart@2.8.0/dist/sschartui.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@stocksharp/chart@2.8.0/styles/chart-ui.css" />
 ```
 
 The stylesheet is required — those modules emit class names and nothing else.

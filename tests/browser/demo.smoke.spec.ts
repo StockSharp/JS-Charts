@@ -1,4 +1,28 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+test('the README browser quick start renders on an empty page', async ({ page }) => {
+    const readme = readFileSync('README.md', 'utf8');
+    const quickStart = readme.split('## Quick start')[1]?.split('\n## ')[0];
+    const html = quickStart?.match(/```html\s+([\s\S]*?)```/)?.[1];
+    if (!html) throw new Error('Missing HTML example in Quick start');
+
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+
+    // Serve the real browser bundles offline, in the order specified by the example.
+    const pinnedBundle = /^\/@stocksharp\/(indicators|chart)@\d+\.\d+\.\d+\/dist\/ss\1\.js$/;
+    await page.route('**/*', route => {
+        const url = new URL(route.request().url());
+        const bundle = pinnedBundle.exec(url.pathname);
+        if (url.origin !== 'https://unpkg.com' || !bundle) return route.abort();
+        return route.fulfill({ path: `dist/ss${bundle[1]}.js` });
+    });
+
+    await page.setContent(html);
+    expect(errors).toEqual([]);
+    await expect(page.locator('canvas[data-sschart-layer="base"]')).toBeVisible();
+});
 
 test('boots the real chart stack and adds overlay and pane indicators', async ({ page }) => {
     const pageErrors: string[] = [];
