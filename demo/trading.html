@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="../styles/chart-ui.css" />
 <link rel="stylesheet" href="./demo.css" />
 <link rel="stylesheet" href="./workspace.css" />
+<script src="./demo-theme.js"></script>
 </head>
 <body class="showcase workbench trading">
 <main class="work-grid">
@@ -18,9 +19,9 @@
 <header class="demo-header">
   <h1 class="brand">Order editing</h1>
   <span class="spacer"></span>
-  <button id="rejectBtn" class="tbtn">Reject next intent</button>
-  <button id="resetBtn" class="tbtn">Reset</button>
-  <button id="detailBtn" class="tbtn" aria-expanded="false" aria-controls="details">Orders & log</button>
+  <button id="rejectBtn" class="tbtn" aria-pressed="false">Reject next change</button>
+  <button id="resetBtn" class="tbtn" aria-label="Reset" title="Reset"><i class="bi bi-arrow-counterclockwise"></i><span>Reset</span></button>
+  <button id="detailBtn" class="tbtn" aria-expanded="false" aria-controls="details" aria-label="Orders &amp; log" title="Orders &amp; log"><i class="bi bi-list-ul"></i><span>Orders &amp; log</span></button>
   <button id="fullscreenBtn" class="tbtn" title="Full screen" aria-label="Full screen" aria-pressed="false"><i class="bi bi-arrows-fullscreen"></i></button>
 </header>
 
@@ -30,14 +31,12 @@
   <aside id="details" class="side" hidden>
     <div class="side-block">
       <div class="side-title">How it works</div>
-      <p class="hint">Drag a working limit order to preview a new price. The demo broker
-      can accept the change or reject it and restore the previous price. See the
-      <a href="https://doc.stocksharp.com/en/topics/api/javascript_ui/charts/trading">Trading layer API</a>
-      for order editing events.</p>
+      <p class="hint">Drag an order to change its price. Choose “Reject next change” first to see the price roll back.</p>
       <ul class="hint">
-        <li><b>Ctrl+click</b> the chart to place a limit order (left=buy, right=sell).</li>
-        <li>The bracket (ENTRY / SL / TP) is one linked OCO group; the LONG position shows live P&amp;L.</li>
+        <li>Ctrl + left click to buy. Ctrl + right click to sell.</li>
+        <li>Entry, stop loss and take profit are linked.</li>
       </ul>
+      <a class="note" href="https://doc.stocksharp.com/en/topics/api/javascript_ui/charts/trading">Trading layer API</a>
     </div>
     <div class="side-block">
       <div class="side-title">Orders <span id="ordersCount" class="pill"></span></div>
@@ -48,7 +47,7 @@
       <div id="posList" class="rows"></div>
     </div>
     <div class="side-block grow">
-      <div class="side-title">Intent log</div>
+      <div class="side-title">Order log</div>
       <div id="log" class="log"></div>
     </div>
   </aside>

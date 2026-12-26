@@ -1,115 +1,104 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>JavaScript Financial Charting Library | StockSharp</title>
-<meta name="description" content="StockSharp is a JavaScript financial charting library with candlesticks, indicators, footprint charts, and interactive order editing. Try the live demos." />
-<link rel="canonical" href="https://stocksharp.github.io/JS-Charts/demo/" />
-<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-<link rel="icon" type="image/x-icon" href="./favicon.ico" />
-<link rel="stylesheet" href="./demo.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JavaScript chart examples | StockSharp JS Charts</title>
+  <meta name="description" content="Explore interactive financial charts, drawing tools, indicators, order editing and browser benchmarks with StockSharp JS Charts.">
+  <link rel="canonical" href="https://stocksharp.github.io/JS-Charts/demo/">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="./workspace.css">
+  <link rel="stylesheet" href="./catalog.css">
+  <script src="./demo-theme.js"></script>
 </head>
-<body class="hub">
-<header class="demo-header">
-  <span class="brand">sschart <span class="sub">· StockSharp JS Charts</span></span>
-  <span class="spacer"></span>
-  <a class="tbtn" href="./compare-lightweight-charts.html">Lightweight Charts alternative</a>
-  <a class="tbtn" href="https://github.com/StockSharp/JS-Charts" target="_blank" rel="noopener">GitHub</a>
+<body class="catalog">
+<header class="catalog-head">
+  <div class="wrap">
+    <a class="wordmark" href="./index.html" aria-label="StockSharp JS Charts">
+      <img src="./favicon.svg" width="32" height="32" alt="">
+      <span>StockSharp <b>JS Charts</b></span>
+    </a>
+    <nav aria-label="Charts">
+      <a href="./index.html" aria-current="page">Examples</a>
+      <a href="./compare-lightweight-charts.html">Compare</a>
+    </nav>
+    <div class="resources">
+      <a href="https://doc.stocksharp.com/en/topics/api/javascript_ui/charts" aria-label="Documentation"><i aria-hidden="true" class="bi bi-book"></i><span>Docs</span></a>
+      <a href="https://github.com/StockSharp/JS-Charts" aria-label="GitHub" title="GitHub"><i aria-hidden="true" class="bi bi-github"></i></a>
+      <button id="themeBtn" aria-label="Switch theme"><i aria-hidden="true" class="bi bi-sun"></i><i aria-hidden="true" class="bi bi-moon"></i></button>
+    </div>
+  </div>
 </header>
-
-<main class="hub-main">
-  <section class="hub-intro">
-    <h1>JavaScript financial charting library</h1>
-    <p>One chart owns every pane and a single time axis; series, primitives and
-    indicators plug in without touching the core. Pick a showcase below — each is
-    a self-contained page over the published <code>SSChart</code> global.</p>
-  </section>
-
-  <section class="cards">
-    <a class="card" href="./terminal.html?drawings">
-      <div class="card-kicker">Technical analysis</div>
-      <h2>Interactive drawing tools</h2>
-      <p>Mark Elliott waves, compare harmonic ratios or draw a pitchfork.
-      Try an example, drag its anchors and undo individual edits.</p>
-      <div class="card-go">Open →</div>
+<main class="wrap">
+  <div class="page-title">
+    <h1 id="examples">Chart examples</h1>
+    <div class="filters" role="group" aria-label="Filter examples" hidden>
+      <button data-filter="all" aria-pressed="true">All</button>
+      <button data-filter="charts" aria-pressed="false">Charts</button>
+      <button data-filter="flow" aria-pressed="false">Order flow</button>
+      <button data-filter="data" aria-pressed="false">Data &amp; speed</button>
+    </div>
+  </div>
+  <section class="gallery" aria-labelledby="examples">
+    <a class="example" data-group="charts" href="./terminal.html">
+      <div class="preview" data-preview="candles" aria-hidden="true"></div>
+      <h2>Candlesticks<i aria-hidden="true" class="bi bi-arrow-up-right"></i></h2>
     </a>
-
-    <a class="card" href="./performance.html">
-      <div class="card-kicker">Performance</div>
-      <h2>Browser benchmarks</h2>
-      <p>Pan through 100,000 candles, update the last bar or try a million-point line.
-      Compare frame times on Canvas, WebGL2 and WebGPU.</p>
-      <div class="card-go">Open →</div>
+    <a class="example" data-group="charts" href="./terminal.html?example=harmonic">
+      <div class="preview" data-preview="drawing" aria-hidden="true"></div>
+      <h2>Drawing tools<i aria-hidden="true" class="bi bi-arrow-up-right"></i></h2>
     </a>
-
-    <a class="card" href="./trading.html">
-      <div class="card-kicker">M10 · new</div>
-      <h2>Trading chart with order editing</h2>
-      <p>Drag orders to modify with optimistic preview and reject-revert, bracket
-      OCO groups, live position P&amp;L, executions and quote — all broker-agnostic.
-      The chart emits intents; the host owns the broker.</p>
-      <div class="card-go">Open →</div>
+    <a class="example" data-group="charts" href="./trading.html?orders">
+      <div class="preview" data-preview="trading" aria-hidden="true"></div>
+      <h2>Order editing<i aria-hidden="true" class="bi bi-arrow-up-right"></i></h2>
     </a>
-
-    <a class="card" href="./orderflow.html">
-      <div class="card-kicker">Order flow</div>
-      <h2>JavaScript footprint chart</h2>
-      <p>Explore exact bid and ask volume at each price. Switch between footprint,
-      volume profile, and TPO to see how trading activity is distributed.</p>
-      <div class="card-go">Open →</div>
+    <a class="example" data-group="flow" href="./orderflow.html?mode=footprint">
+      <div class="preview" data-preview="footprint" aria-hidden="true"></div>
+      <h2>Footprint<i aria-hidden="true" class="bi bi-arrow-up-right"></i></h2>
     </a>
-
-    <a class="card" href="./backfill.html">
-      <div class="card-kicker">Data lifecycle</div>
-      <h2>History backfill on zoom-out</h2>
-      <p>Scroll left and older bars stream in and prepend automatically; the moving
-      average extends over the new history, and the same path feeds an exact
-      footprint series.</p>
-      <div class="card-go">Open →</div>
+    <a class="example" data-group="charts" href="./terminal.html?indicators=panes">
+      <div class="preview" data-preview="panes" aria-hidden="true"></div>
+      <h2>Indicator panes<i aria-hidden="true" class="bi bi-arrow-up-right"></i></h2>
     </a>
-
-    <a class="card" href="./terminal.html?indicators=overlay">
-      <div class="card-kicker">Indicators</div>
-      <h2>Six indicators on one chart</h2>
-      <p>Compare four moving averages, Bollinger Bands and Parabolic SAR over the same candles.</p>
-      <div class="card-go">Open →</div>
+    <a class="example" data-group="flow" href="./orderflow.html?mode=profile">
+      <div class="preview" data-preview="profile" aria-hidden="true"></div>
+      <h2>Volume profile<i aria-hidden="true" class="bi bi-arrow-up-right"></i></h2>
     </a>
-
-    <a class="card" href="./terminal.html?indicators=panes">
-      <div class="card-kicker">Indicators</div>
-      <h2>Four synchronized panes</h2>
-      <p>See price overlays, RSI with money flow, MACD with a histogram and the stochastic oscillator.</p>
-      <div class="card-go">Open →</div>
+    <a class="example" data-group="charts" href="./terminal.html?indicators=overlay">
+      <div class="preview" data-preview="overlay" aria-hidden="true"></div>
+      <h2>Indicator overlays<i aria-hidden="true" class="bi bi-arrow-up-right"></i></h2>
     </a>
-
-    <a class="card" href="./terminal.html">
-      <div class="card-kicker">Full app</div>
-      <h2>Terminal</h2>
-      <p>Switch between WebGPU, WebGL2 and Canvas while watching live
-      candles, volume and indicators. Add studies and drawings across panes.</p>
-      <div class="card-go">Open →</div>
+    <a class="example" data-group="flow" href="./orderflow.html?mode=tpo">
+      <div class="preview" data-preview="tpo" aria-hidden="true"></div>
+      <h2>Market profile<i aria-hidden="true" class="bi bi-arrow-up-right"></i></h2>
+    </a>
+    <a class="example" data-group="data" href="./backfill.html">
+      <div class="preview" data-preview="history" aria-hidden="true"></div>
+      <h2>History backfill<i aria-hidden="true" class="bi bi-arrow-up-right"></i></h2>
+    </a>
+    <a class="example" data-group="data" href="./performance.html?case=pan">
+      <div class="preview" data-preview="pan" aria-hidden="true"></div>
+      <h2>100K candles<i aria-hidden="true" class="bi bi-arrow-up-right"></i></h2>
+    </a>
+    <a class="example" data-group="data" href="./performance.html?case=stream">
+      <div class="preview" data-preview="stream" aria-hidden="true"></div>
+      <h2>Live updates<i aria-hidden="true" class="bi bi-arrow-up-right"></i></h2>
+    </a>
+    <a class="example" data-group="data" href="./performance.html?case=line">
+      <div class="preview" data-preview="line" aria-hidden="true"></div>
+      <h2>1M points<i aria-hidden="true" class="bi bi-arrow-up-right"></i></h2>
     </a>
   </section>
-
-  <section class="hub-foot">
-    <span>native panes</span><span>custom series</span><span>primitives &amp; hit-test</span>
-    <span>incremental indicators</span><span>drawings + persistence</span>
-    <span>trading calendar / DST</span><span>compare</span><span>exact order flow</span>
-    <span>broker-agnostic trading</span>
-  </section>
-
-  <footer class="hub-foot">
-    <a href="https://devtool.io" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:#10b981;color:#fff;border-radius:6px;text-decoration:none;font-family:sans-serif;font-size:14px;font-weight:600;">Listed on DevTool.io</a>
+  <footer class="catalog-foot">
+    <span>Simulated market data</span>
+    <a href="https://devtool.io" rel="noopener">Listed on DevTool.io <i aria-hidden="true" class="bi bi-arrow-up-right"></i></a>
   </footer>
 </main>
-
-<script>
-// Honour the OS colour scheme on the static hub (the showcases carry their own toggle).
-(function () {
-    var dark = !window.matchMedia || !window.matchMedia('(prefers-color-scheme: light)').matches;
-    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-})();
-</script>
+<script src="../dist/ssindicators.js"></script>
+<script src="../dist/sschart.js"></script>
+<script src="./sample-data.js"></script>
+<script src="./demo-shared.js"></script>
+<script src="./gallery.js"></script>
 </body>
 </html>

@@ -107,6 +107,7 @@
 
     function renderStatus(snap) {
         var loading = snap.loadingHistory;
+        Demo.el('olderBtn').disabled = loading || !snap.hasMoreBefore;
         Demo.el('status').innerHTML =
             '<span class="st">' + Demo.t('symbol') + ' <b>' + (snap.selection ? snap.selection.symbol : '—') + '</b></span>'
             + '<span class="st">' + Demo.t('loaded') + ' <b>' + snap.loadedBars + '</b> / 2500</span>'
@@ -168,5 +169,9 @@
     build('candles');
     // The overlay the page is about, added the way a reader would add it: through the engine, so it
     // is in the legend with its value under the cursor rather than being a line nothing names.
-    ui.engine.add('SimpleMovingAverage', { length: SMA_PERIOD }, '__main__');
+    var sma = ui.engine.add('SimpleMovingAverage', { length: SMA_PERIOD }, '__main__');
+    if (sma) {
+        for (var key of Object.keys(ui.engine.getOutputStyles(sma.id)))
+            ui.engine.setOutputStyle(sma.id, key, { color: pal.accent });
+    }
 })();

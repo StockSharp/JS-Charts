@@ -54,7 +54,9 @@
         primitive.applyOptions({ showPnl: showPnl });
     }).observe(plot);
 
+    var rejectBtn = Demo.el('rejectBtn');
     var broker = Demo.makeFakeBroker(layer, {
+        onRejectNextChange: function (value) { rejectBtn.setAttribute('aria-pressed', String(value)); },
         orders: seedOrders, positions: seedPositions,
         onLog: log,
         delayMs: 700,
@@ -180,12 +182,8 @@
     function fmt(v) { return v === undefined ? '—' : v.toFixed(2); }
 
     // ---- controls -----------------------------------------------------------
-    var rejectBtn = Demo.el('rejectBtn');
     rejectBtn.addEventListener('click', function () {
-        var next = !broker.state.rejectNext;
-        broker.setRejectNext(next);
-        rejectBtn.classList.toggle('on', next);
-        rejectBtn.textContent = Demo.t(next ? 'Will reject next ✗' : 'Reject next intent');
+        broker.setRejectNext(!broker.state.rejectNext);
     });
     Demo.el('resetBtn').addEventListener('click', function () { location.reload(); });
 

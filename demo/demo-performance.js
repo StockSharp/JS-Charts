@@ -20,10 +20,10 @@
     const format = number => number.toLocaleString(document.documentElement.lang || 'en-US');
     const maColors = ['#d5961e', '#4887e2', '#9764c9'];
     const lengths = [10, 30, 70];
-    let dark = localStorage.getItem('sschart.demo.theme') === 'dark';
     let chart, price, volume, last, averages;
     let running = false, comparing = false, cancelled = false;
-    let stopReason = '', samples = [], traceColor = '';
+    let stopReason = '', samples = [];
+    let colors = ChartExamples.palette();
     let viewport = 0, lastShown = 0;
     let currentRow = null;
 
@@ -48,28 +48,21 @@
         });
     } else el('seriesKey').textContent = t('1 minute · Line');
 
-    function palette() {
-        return dark
-            ? { background: '#14181f', grid: '#222832', text: '#a8b4c3', border: '#303843', up: '#20b49a', down: '#ee6871', line: '#80aeff' }
-            : { background: '#ffffff', grid: '#edf0f4', text: '#596778', border: '#dde2e8', up: '#0a9683', down: '#de4c57', line: '#2359bd' };
-    }
     function options() {
-        const p = palette();
+        const p = colors;
         return {
-            layout: { background: { color: p.background }, textColor: p.text, fontFamily: 'Segoe UI, sans-serif', attributionLogo: false },
+            layout: { background: { color: p.surf }, textColor: p.text, fontFamily: 'Segoe UI, sans-serif', attributionLogo: false },
             grid: { vertLines: { color: p.grid }, horzLines: { color: p.grid } },
             rightPriceScale: { borderColor: p.border, scaleMargins: { top: 0.06, bottom: line ? 0.06 : 0.19 } },
             timeScale: { borderColor: p.border, timeVisible: true, secondsVisible: false, locale: document.documentElement.lang || 'en-GB' },
         };
     }
     function theme() {
-        document.documentElement.dataset.bsTheme = dark ? 'dark' : 'light';
-        el('themeBtn').innerHTML = dark ? '<i class="bi bi-sun"></i>' : '<i class="bi bi-moon"></i>';
-        const p = palette();
-        traceColor = p.line;
+        colors = ChartExamples.palette();
+        const p = colors;
         if (chart) {
             chart.applyOptions(options());
-            price.applyOptions(line ? { color: p.line } : { upColor: p.up, downColor: p.down });
+            price.applyOptions(line ? { color: p.accent } : { upColor: p.up, downColor: p.down });
             trace();
         }
     }
@@ -77,11 +70,11 @@
     // Generate once. Data creation, indicator preparation and renderer startup
     // are outside the timed interval. All renderers use the same price window.
     async function prepare() {
-        const p = palette();
+        const p = colors;
         chart = SSChart.createChart(chartHost, { ...options(), renderer: mode.value });
         chart.subscribeRendererChange(showDevice);
         price = chart.addSeries(line ? SSChart.LineSeries : SSChart.CandlestickSeries, line
-            ? { color: p.line, lineWidth: 1.5 }
+            ? { color: p.accent, lineWidth: 1.5 }
             : { upColor: p.up, downColor: p.down, borderVisible: false });
         const bars = new Array(count);
         let seed = 37521, close = 132;
@@ -185,7 +178,7 @@
         const ctx = graph.getContext('2d');
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
         ctx.clearRect(0, 0, w, h);
-        const p = palette();
+        const p = colors;
         const ceiling = Math.max(40, Math.ceil(Math.max(0, ...samples) / 20) * 20);
         const height = h - 16;
         const y = ms => 8 + (1 - ms / ceiling) * height;
@@ -207,12 +200,12 @@
             ctx.lineTo(51 + elapsed / totalMs * (w - 51), y(ms));
         }
         ctx.lineWidth = 1.6;
-        ctx.strokeStyle = traceColor;
+        ctx.strokeStyle = colors.accent;
         ctx.stroke();
         ctx.lineTo(51 + elapsed / totalMs * (w - 51), y(0));
         ctx.lineTo(51, y(0));
         ctx.closePath();
-        ctx.fillStyle = traceColor + '14';
+        ctx.fillStyle = colors.accent + '14';
         ctx.fill();
     }
 
@@ -325,11 +318,7 @@
         await frame();
         await prepare();
         ChartExamples.mount(chart, () => price);
-        el('themeBtn').onclick = () => {
-            dark = !dark;
-            theme();
-            localStorage.setItem('sschart.demo.theme', dark ? 'dark' : 'light');
-        };
+        document.addEventListener('chart-theme', theme);
         run.onclick = () => running ? stop(t('Stopped. Partial results were discarded.')) : start(false);
         compare.onclick = () => start(true);
         mode.onchange = () => start(false);

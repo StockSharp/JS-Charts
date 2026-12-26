@@ -60,13 +60,17 @@ function route(href: string): string {
     return base + href.replace(/^\.\//, '').replace('.html', '/');
 }
 
-if (!base) rail.querySelector('[data-nav="feed"]')!.remove();
+if (base) head.querySelector('[data-nav="compare"]')!.remove();
+else {
+    rail.querySelector('[data-nav="feed"]')!.remove();
+    head.querySelector('[data-nav="terminal"]')!.textContent = 'Trading';
+}
 for (const link of template.content.querySelectorAll<HTMLAnchorElement>('a[href]')) {
     link.setAttribute('href', route(link.getAttribute('href')!));
 }
 head.querySelector('img')!.src = document.querySelector<HTMLLinkElement>('link[rel="icon"]')!.href;
-const nav = head.querySelectorAll('nav a');
-nav[bench || feed ? 1 : board ? 2 : 0].setAttribute('aria-current', 'page');
+const current = bench || feed ? 'performance' : board || (!base && body.classList.contains('trading')) ? 'terminal' : 'chart';
+head.querySelector('[data-nav="' + current + '"]')!.setAttribute('aria-current', 'page');
 if (!primary && !bench) head.querySelector('.render-mode')!.replaceWith(Object.assign(document.createElement('span'), { className: 'flex-gap' }));
 if (board) {
     if (localStorage.getItem('sschart.demo.theme') === 'dark') document.documentElement.dataset.bsTheme = 'dark';
@@ -87,7 +91,8 @@ if (board) {
         foot.querySelectorAll('#drawStatus, #drawFinish, #drawCancel').forEach(el => el.remove());
     } else {
         if (primary) desk.querySelector('.study-slot')!.replaceWith(studies);
-        desk.prepend(toolbar);
+        head.querySelector('#themeBtn')!.before(toggle);
+        desk.before(toolbar);
     }
     const caption = desk.querySelector('.chart-caption');
     if (caption) foot.querySelector('.data-source')!.replaceWith(caption);
@@ -96,6 +101,18 @@ if (board) {
 if (base) SSChartDemoLocale.mount(head);
 body.prepend(head);
 desk.parentElement!.append(rail);
+
+// The canvas needs resolved colors. Read them from the same theme as the DOM.
+export function palette() {
+    const styles = getComputedStyle(document.documentElement);
+    const color = (key: string) => styles.getPropertyValue('--t-' + key).trim();
+    const up = color('green'), down = color('red');
+    return {
+        surf: color('panel'), text: color('text-dim'), grid: color('grid'), border: color('border'),
+        cross: color('text-dim'), crossLabel: color('cross-label'), accent: color('accent'),
+        up, down, bid: up, ask: down,
+    };
+}
 
 function showRail(open: boolean): void {
     rail.hidden = !open;
@@ -174,7 +191,7 @@ export function setReady(ready: boolean): void {
     const bar = desk.querySelector<HTMLElement>('.chart-widget-bar');
     if (bar) bar.inert = !ready;
     for (const input of document.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
-        '#drawTool, #quickPen, #quickMarker, #drawExample, [data-example]',
+        '#drawTool, [data-tool], #drawExample, [data-example]',
     )) input.disabled = !ready;
 }
 

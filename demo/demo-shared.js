@@ -14,26 +14,6 @@
         };
     }
 
-    // ---- palettes + chart theme --------------------------------------------
-    var PALETTES = {
-        dark: {
-            name: 'dark',
-            surf: '#14181f', panel: '#14181f', bg: '#1a1f27',
-            text: '#c7d0dc', textDim: '#6b7a8d', textBright: '#ffffff',
-            grid: 'rgba(48,61,80,0.45)', border: '#2a3546', header: '#131820',
-            up: '#26a69a', down: '#ef5350', accent: '#4a9eff',
-            bid: '#26a69a', ask: '#ef5350', buy: '#26a69a', sell: '#ef5350',
-        },
-        light: {
-            name: 'light',
-            surf: '#ffffff', panel: '#ffffff', bg: '#f7f9fc',
-            text: '#2a3441', textDim: '#67748a', textBright: '#0b1220',
-            grid: 'rgba(120,140,160,0.22)', border: '#cbd5e1', header: '#ffffff',
-            up: '#0f9d80', down: '#e03d4e', accent: '#2f6fed',
-            bid: '#0f9d80', ask: '#e03d4e', buy: '#0f9d80', sell: '#e03d4e',
-        },
-    };
-
     // Build a createChart() options object from a palette. `extra` shallow-merges
     // over the timeScale block so pages can flip ordinal/continuous per data set.
     function chartTheme(pal, timeScaleExtra) {
@@ -58,34 +38,9 @@
         };
     }
 
-    // Push palette values into CSS custom properties so the page chrome (headers,
-    // buttons, side panels) tracks the same dark/light choice as the chart.
-    function applyCssPalette(pal) {
-        document.documentElement.dataset.theme = pal.name;
-        document.documentElement.dataset.bsTheme = pal.name;
-        var toggle = el('themeBtn');
-        if (toggle) {
-            toggle.innerHTML = pal.name === 'light' ? '<i class="bi bi-moon"></i>' : '<i class="bi bi-sun"></i>';
-            toggle.title = uiHost.translate(pal.name === 'light' ? 'Dark theme' : 'Light theme');
-            toggle.setAttribute('aria-label', toggle.title);
-        }
-        var r = document.documentElement.style;
-        r.setProperty('--t-up', pal.up);
-        r.setProperty('--t-down', pal.down);
-    }
-
     function bindTheme(onChange) {
-        var dark = localStorage.getItem('sschart.demo.theme') === 'dark';
-        var palette = dark ? PALETTES.dark : PALETTES.light;
-        applyCssPalette(palette);
-        el('themeBtn').addEventListener('click', function () {
-            dark = !dark;
-            palette = dark ? PALETTES.dark : PALETTES.light;
-            localStorage.setItem('sschart.demo.theme', palette.name);
-            applyCssPalette(palette);
-            onChange(palette);
-        });
-        return palette;
+        document.addEventListener('chart-theme', () => onChange(ChartExamples.palette()));
+        return ChartExamples.palette();
     }
 
     var r2 = function (v) { return Math.round(v * 100) / 100; };
@@ -155,10 +110,7 @@
     // ---- TPO bars -----------------------------------------------------------
     // TPO consumes OHLC plus a session id; the series builds the letter/block
     // distribution itself. Group `sessionSize` bars into one session.
-    function genTpoBars(count, opts) {
-        opts = opts || {};
-        var sessionSize = opts.sessionSize || 24;
-        var candles = genCandles(count, opts);
+    function tpoSessions(candles, sessionSize) {
         return candles.map(function (c, i) {
             return {
                 time: c.time, open: c.open, high: c.high, low: c.low, close: c.close,
@@ -212,6 +164,10 @@
         var delay = opts.delayMs == null ? 650 : opts.delayMs;
         var onLog = opts.onLog || function () {};
         var state = { rejectNext: false };
+        function setRejectNext(value) {
+            state.rejectNext = value;
+            if (opts.onRejectNextChange) opts.onRejectNextChange(value);
+        }
         var orders = (opts.orders || []).slice();
         var positions = (opts.positions || []).slice();
 
@@ -223,9 +179,10 @@
 
         layer.subscribeIntents(function (intent) {
             onLog('intent', intent.kind + ' ' + (intent.orderId || intent.positionId || '') + describeIntent(intent));
+            // Consume the switch when a request arrives. Later clicks belong to the next request.
+            var reject = state.rejectNext;
+            if (reject) setRejectNext(false);
             setTimeout(function () {
-                var reject = state.rejectNext;
-                state.rejectNext = false;
                 if (reject) {
                     layer.resolveIntent({ intentId: intent.intentId, status: 'rejected', reason: 'broker declined (demo)' });
                     onLog('reject', intent.kind);
@@ -305,7 +262,7 @@
         pushPositions();
         return {
             state: state,
-            setRejectNext: function (v) { state.rejectNext = v; },
+            setRejectNext: setRejectNext,
         };
     }
 
@@ -318,9 +275,16 @@
     }
 
 
-    const uiHost = global.SSChartDemoLocale
-        ? Object.assign({}, SSChartUI.standaloneHost, { translate: global.SSChartDemoLocale.t })
-        : SSChartUI.standaloneHost;
+    // Thumbnail previews use the data generators without loading the interactive UI bundle.
+    let host;
+    function getHost() {
+        if (!host) {
+            host = global.SSChartDemoLocale
+                ? Object.assign({}, SSChartUI.standaloneHost, { translate: global.SSChartDemoLocale.t })
+                : SSChartUI.standaloneHost;
+        }
+        return host;
+    }
 
     // Both the trading layer and the history feed own data outside the chart
     // widget. Keep a single source of prices through changes of series.
@@ -328,7 +292,7 @@
         var palette = Object.assign({}, SSChartUI.defaultChartTypePalette);
         var switcher = new SSChartUI.ChartTypeSwitcher({
             chart: chart, series: series, initialType: 'candle',
-            availableTypes: SSChartUI.allChartTypes, palette: palette, host: uiHost,
+            availableTypes: SSChartUI.allChartTypes, palette: palette, host: getHost(),
         });
         function setTheme(theme) {
             palette.up = theme.up;
@@ -353,17 +317,15 @@
     function el(id) { return document.getElementById(id); }
 
     global.Demo = {
-        uiHost: uiHost,
-        t: uiHost.translate,
+        get uiHost() { return getHost(); },
+        get t() { return getHost().translate; },
         prng: prng,
         bindTheme: bindTheme,
-        PALETTES: PALETTES,
         chartTheme: chartTheme,
         priceStyles: priceStyles,
-        applyCssPalette: applyCssPalette,
         genCandles: genCandles,
         genExactBars: genExactBars,
-        genTpoBars: genTpoBars,
+        tpoSessions: tpoSessions,
         makeArrayFeed: makeArrayFeed,
         makeFakeBroker: makeFakeBroker,
         el: el,

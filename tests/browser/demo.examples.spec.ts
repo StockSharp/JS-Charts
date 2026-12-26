@@ -110,6 +110,7 @@ test('fullscreen keeps zoom and indicators, and All fits history separately', as
 
 test('compact menu and in-page fullscreen work on a narrow device without fullscreen support', async ({ page }) => {
     await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false }));
+    await page.emulateMedia({ colorScheme: 'light' });
     await page.setViewportSize({ width: 390, height: 805 });
     await page.goto('/demo/terminal.html?drawings');
     await page.click('#fullscreenBtn');
@@ -126,6 +127,7 @@ test('compact menu and in-page fullscreen work on a narrow device without fullsc
     await page.click('[data-mode=footprint]');
     await expect(page).toHaveURL(/mode=footprint/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'light');
     await page.click('#themeBtn');
     await expect(page.locator('html')).toHaveAttribute('data-bs-theme', 'dark');
     await page.click('.brand-link');

@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>History backfill on zoom-out · sschart</title>
+<title>History backfill | StockSharp JS Charts</title>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 <link rel="stylesheet" href="./vendor/bootstrap-icons/bootstrap-icons.min.css" />
 <link rel="stylesheet" href="../styles/chart-ui.css" />
 <link rel="stylesheet" href="./demo.css" />
 <link rel="stylesheet" href="./workspace.css" />
+<script src="./demo-theme.js"></script>
 </head>
 <body class="showcase workbench backfill">
 <main class="work-grid">
@@ -20,8 +21,8 @@
     <button class="tbtn on" data-mode="candles">Price + SMA</button>
     <button class="tbtn" data-mode="footprint">Footprint</button>
   </div>
-  <button id="olderBtn" class="tbtn">Load older ×1</button>
-  <button id="detailBtn" class="tbtn" aria-expanded="false" aria-controls="details">About</button>
+  <button id="olderBtn" class="tbtn" title="Load older" aria-label="Load older"><i class="bi bi-clock-history"></i><span>Load older</span></button>
+  <button id="detailBtn" class="tbtn" aria-expanded="false" aria-controls="details" aria-label="About" title="About"><i class="bi bi-info-circle"></i><span>About</span></button>
   <button id="fullscreenBtn" class="tbtn" title="Full screen" aria-label="Full screen" aria-pressed="false"><i class="bi bi-arrows-fullscreen"></i></button>
 </header>
 
@@ -33,20 +34,8 @@
   <aside id="details" class="side" hidden>
     <div class="side-block">
       <div class="side-title">How backfill works</div>
-      <ul class="hint">
-        <li>The controller loads an initial page, then watches the <b>visible range</b>.</li>
-        <li><b>Scroll / drag left</b> (or zoom out) toward the oldest loaded bar.</li>
-        <li>When the edge gets within the prefetch threshold, it asks the feed for
-        the <b>next older page</b> and <i>prepends</i> it — no full reload.</li>
-        <li>The <b>SMA</b> overlay recomputes over the extended history as it arrives;
-        in <b>Footprint</b> mode the same prepend feeds the order-flow bars.</li>
-        <li>Watch <b>loaded</b> climb from 300; <b>more before</b> flips to <i>no</i> at the start.</li>
-      </ul>
-    </div>
-    <div class="side-block">
-      <div class="side-title">Feed</div>
-      <p class="note">A fake in-memory datafeed of 2500 bars serves pages with a
-      short latency so the <b>loading…</b> state is visible. Nothing hits the network.</p>
+      <p class="hint">Pan to the oldest candle or zoom out. Each request adds up to 250 earlier bars and updates the moving average.</p>
+      <p class="note">The chart starts with 300 of 2,500 simulated bars. Switch to Footprint to see volume by price.</p>
     </div>
   </aside>
 </div>

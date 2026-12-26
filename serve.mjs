@@ -20,8 +20,12 @@ const MIME = {
 createServer(async (req, res) => {
     try {
         const url = decodeURIComponent((req.url || '/').split('?')[0]);
+        if (url === '/' || url === '/demo') {
+            res.writeHead(302, { location: '/demo/' + new URL(req.url, 'http://localhost').search });
+            return res.end();
+        }
         const rel = normalize(url).replace(/^(\.\.[/\\])+/, '');
-        const file = join(root, rel === '/' ? 'demo/index.html' : rel);
+        const file = join(root, url === '/demo/' ? 'demo/index.html' : rel);
         const body = await readFile(file);
         res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
         res.end(body);

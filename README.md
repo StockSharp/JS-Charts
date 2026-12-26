@@ -4,34 +4,40 @@
 [![npm version](https://img.shields.io/npm/v/%40stocksharp%2Fchart.svg)](https://www.npmjs.com/package/@stocksharp/chart)
 [![License](https://img.shields.io/badge/license-StockSharp%20EULA-c8202f.svg)](LICENSE)
 
-**StockSharp JS Trading Charts** supports Canvas, WebGPU and WebGL2. One chart owns
-native panes and a single time axis, with custom series, primitives, indicators,
-exact order flow (footprint / volume profile / TPO) and a broker-agnostic trading
-layer — published as a typed ESM package and the `SSChart` global.
+Candlesticks, footprint, volume profiles and TPO in JavaScript. Render with Canvas, WebGL2 or WebGPU.
 
-The indicators it draws come from
-[`@stocksharp/indicators`](https://github.com/StockSharp/JS-Indicators) — ~165 of
-them, checked against the C# StockSharp platform. That package is this engine's only
-runtime dependency, and it can be used on its own by anything that wants the numbers
-without a chart.
+**[Examples](https://stocksharp.github.io/JS-Charts/demo/)** · [Compare libraries](https://stocksharp.github.io/JS-Charts/demo/compare-lightweight-charts.html) · [Quick start](#quick-start) · [API guide](https://doc.stocksharp.com/en/topics/api/javascript_ui/charts) · [Report an issue](https://github.com/StockSharp/JS-Charts/issues)
 
-[Financial charting demos](https://stocksharp.github.io/JS-Charts/demo/) ·
-[Lightweight Charts alternative](https://stocksharp.github.io/JS-Charts/demo/compare-lightweight-charts.html) ·
-[JavaScript footprint chart](https://stocksharp.github.io/JS-Charts/demo/orderflow.html) ·
-[Trading chart with order editing](https://stocksharp.github.io/JS-Charts/demo/trading.html) ·
-[StockSharp website](https://stocksharp.com/) ·
-[GitHub repository](https://github.com/StockSharp/JS-Charts) ·
-[Issue tracker](https://github.com/StockSharp/JS-Charts/issues)
+[![StockSharp chart examples](screenshots/examples.png)](https://stocksharp.github.io/JS-Charts/demo/)
 
-![StockSharp JS Trading Charts terminal — candlesticks with Bollinger Bands, an Ichimoku cloud, Fractals, a moving average and an RSI sub-pane](sample.png)
+## Comparison
 
-## Screenshots
+| Feature | StockSharp JS Charts | Lightweight Charts | Highcharts Stock | KLineChart |
+| --- | :---: | :---: | :---: | :---: |
+| [Candlesticks](https://stocksharp.github.io/JS-Charts/demo/terminal.html) | ✓ | ✓ | ✓ | ✓ |
+| [Multiple panes](https://stocksharp.github.io/JS-Charts/demo/terminal.html?indicators=panes) | ✓ | ✓ | ✓ | ✓ |
+| [Moving averages](https://stocksharp.github.io/JS-Charts/demo/terminal.html?indicators=overlay) | ✓ | Example | Module | ✓ |
+| [Drawing tools](https://stocksharp.github.io/JS-Charts/demo/terminal.html?drawings) | ✓ | Plugin | Module | ✓ |
+| [Volume profile](https://stocksharp.github.io/JS-Charts/demo/orderflow.html?mode=profile) | ✓ | Plugin | Module | — |
+| [Footprint](https://stocksharp.github.io/JS-Charts/demo/orderflow.html?mode=footprint) | ✓ | — | — | — |
+| [Market profile (TPO)](https://stocksharp.github.io/JS-Charts/demo/orderflow.html?mode=tpo) | ✓ | — | — | — |
+| [Order editing with rollback](https://stocksharp.github.io/JS-Charts/demo/trading.html?orders) | ✓ | — | — | — |
+| [History backfill](https://stocksharp.github.io/JS-Charts/demo/backfill.html) | ✓ | Example | Example | ✓ |
+
+**✓** Included · **Module / Plugin** Add separately · **Example** Integrate sample code · **—** Not listed in the linked docs.
+
+[Sources and license links](https://stocksharp.github.io/JS-Charts/demo/compare-lightweight-charts.html#sources) · [StockSharp indicators](https://github.com/StockSharp/JS-Indicators)
+
+<details>
+<summary>More screenshots</summary>
 
 | Order flow — footprint | Trading from the chart |
 | --- | --- |
 | ![Exact footprint: bid/ask volume at every price with imbalance highlighting](screenshots/footprint.png) | ![Broker-agnostic trading layer: order lines, a long position with live P&L, bracket and bid/ask/last quotes](screenshots/trading.png) |
 | **Order flow — volume profile (visible range)** | **Order flow — per-bar volume profiles** |
 | ![Exact volume profile with point-of-control and value area, recomputed over the visible range](screenshots/volume-profile.png) | ![Per-bar exact volume profiles, each with its own point-of-control and value area](screenshots/volume-profile-per-bar.png) |
+
+</details>
 
 ## Quick start
 
@@ -184,48 +190,23 @@ loads it as the `SSChart` global, then the UI layer on top.
 
 ## Demo
 
-The [drawing workspace](demo/terminal.html?drawings), order flow, order editing,
-history and performance demos share the same **Examples** sidebar. On a phone,
-use the selectors above the chart. The examples use simulated data.
+[Choose an example](https://stocksharp.github.io/JS-Charts/demo/) to try the charts with simulated data.
 
-Choose a chart type, then draw with **Pen**, **Highlighter** or **All tools**.
-You can also load a sample such as [Andrews pitchfork on Renko](demo/terminal.html?type=renko&example=fork).
-Picking a different sample replaces the previous sample and keeps your own annotations
-on the current chart. Drawing is paused during a performance measurement.
-
-- Switch between [footprint](demo/orderflow.html?mode=footprint),
-  [volume profile](demo/orderflow.html?mode=profile) and [TPO](demo/orderflow.html?mode=tpo)
-  without leaving the chart. Drawings stay at the same time and price. The active mode is in the URL.
-- Open [six overlays](demo/terminal.html?indicators=overlay) or
-  [four synchronized panes](demo/terminal.html?indicators=panes). Choose **Indicators**
-  to edit the studies or **Play** to stream new prices.
-- **Full screen** expands the workspace and retains the current zoom. The same button
-  or Escape exits. **All** fits the loaded history. Browsers without native fullscreen
-  support expand the chart within the page.
-
-The [classic chart](demo/terminal.html?indicators=classic) starts with Bollinger Bands and RSI.
-
-- **Main chart** — candlestick with volume, trade markers and a crosshair legend;
-  the chart-type dropdown switches the render between candlestick, bar, line, area,
-  Heikin-Ashi, Renko and Point & Figure.
-- **Indicators** — the **Indicators** button or *Add indicator…* on the context menu opens the
-  real picker over the full StockSharp indicator catalog; overlays draw on the main
-  chart, oscillators (RSI, MACD, …) get their own spine-synced sub-pane with a proper
-  0–100 scale; the legend shows each study's value at the crosshair. All recompute
-  live on the streaming feed.
-- **Light / dark** theme toggle re-colours the whole stack, and a play/pause
-  **Play** button streams new bars with live indicator recompute.
+- **Draw** with the pen or load a [pitchfork on Renko](https://stocksharp.github.io/JS-Charts/demo/terminal.html?type=renko&example=fork). Changing the sample preserves your own marks.
+- **Indicators** opens the study picker. **Play** updates prices and recalculates indicators.
+- **Order flow** switches between footprint, volume profile and TPO without moving your drawings.
+- **Full screen** keeps the current zoom. **All** fits the loaded history.
 
 ## Series rendering
 
-Open [Performance](demo/performance.html) to pan through 100,000 candles with volume
+Open [Performance](https://stocksharp.github.io/JS-Charts/demo/performance.html) to pan through 100,000 candles with volume
 and three averages, update the last candle, or pan across a million-point line.
 **In view** controls how much of the loaded history is on screen. **Compare all**
 runs each available renderer for three seconds after warm-up using the same sample
 data. FPS, median frame time and P95 measure browser frame intervals. Display refresh
 and tab visibility affect the results.
 
-The [terminal demo](demo/terminal.html?renderer=auto) selects a renderer automatically.
+The [terminal demo](https://stocksharp.github.io/JS-Charts/demo/terminal.html?renderer=auto) selects a renderer automatically.
 Use the selector to switch while a feed is running. The adjacent indicator reports
 the active backend. Hover over it for series counts, GPU draws and any fallback reason.
 
@@ -314,8 +295,8 @@ mounts every one of them through the same public options you get.
 
 ### Interactive drawings
 
-Open [Drawing tools](demo/terminal.html?drawings) or choose **Examples** in the terminal.
-Drag with [Pen](demo/terminal.html?tool=freehand) or **Highlighter** to draw by hand.
+Open [Drawing tools](https://stocksharp.github.io/JS-Charts/demo/terminal.html?drawings). The grid icon on the left opens the full list of tools. On mobile, use **All tools**.
+Drag with [Pen](https://stocksharp.github.io/JS-Charts/demo/terminal.html?tool=freehand) or **Highlighter** to draw by hand.
 For geometric tools, click the anchors on one pane. Select a stroke to move
 the drawing or drag a handle to move one point. **Finish** completes a polyline and
 **Cancel** discards a draft. Selecting an example replaces the drawings in one undoable

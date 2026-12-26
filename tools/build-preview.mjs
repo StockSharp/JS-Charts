@@ -35,6 +35,7 @@ const assets = new Map([
     ['chart-app.js', read('dist/chart-app.js')],
     ['chart-examples.js', read('dist/chart-examples.js')],
     ['sample-data.js', read('demo/sample-data.js')],
+    ['demo-theme.js', read('demo/demo-theme.js')],
     ['demo-shared.js', read('demo/demo-shared.js')],
     ['demo-orderflow.js', read('demo/demo-orderflow.js')],
     ['demo-trading.js', read('demo/demo-trading.js')],

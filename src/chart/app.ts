@@ -82,34 +82,13 @@ function boot() {
     const container = document.getElementById('chartContainer');
     if (!container || !S) return;
 
-    // Light / dark chart palettes. The page chrome re-themes automatically via
-    // terminal.css's [data-bs-theme] CSS vars; the chart canvases (main chart +
-    // every sub-pane) are re-coloured explicitly by applyTheme().
-    interface ChartPalette {
-        surf: string; text: string; grid: string; border: string;
-        cross: string; crossLabel: string; up: string; down: string;
-    }
-    type ThemeName = 'dark' | 'light';
-    const THEMES: Record<ThemeName, ChartPalette> = {
-        dark:  { surf: '#14181f', text: '#a8b4c3', grid: '#222832', border: '#303843', cross: '#66768a', crossLabel: '#4272ce', up: '#20b49a', down: '#ee6871' },
-        light: { surf: '#ffffff', text: '#596778', grid: '#edf0f4', border: '#dde2e8', cross: '#a8b3c2', crossLabel: '#2359bd', up: '#0a9683', down: '#de4c57' },
-    };
     const params = new URLSearchParams(location.search);
     const requested = params.get('indicators');
     const studies = requested === 'overlay' || requested === 'panes' || requested === 'classic' ? requested : null;
     const showcase = !!studies || document.body.hasAttribute('data-showcase') || params.has('drawings')
         || params.has('example') || params.has('tool');
     const classic = !showcase || studies === 'classic';
-    let themeName: ThemeName = showcase && localStorage.getItem('sschart.demo.theme') !== 'dark' ? 'light' : 'dark';
-    function themeChrome(): void {
-        document.documentElement.dataset.bsTheme = themeName;
-        const toggle = document.getElementById('themeBtn')!;
-        toggle.innerHTML = themeName === 'light' ? '<i class="bi bi-moon"></i>' : '<i class="bi bi-sun"></i>';
-        toggle.title = t(themeName === 'light' ? 'Dark theme' : 'Light theme');
-        toggle.setAttribute('aria-label', toggle.title);
-    }
-    themeChrome();
-    const chartTheme = (p: ChartPalette) => ({
+    const chartTheme = (p: ReturnType<typeof ChartExamples.palette>) => ({
         layout: { background: { type: 'solid', color: p.surf }, textColor: p.text, fontFamily: "'Segoe UI',sans-serif", fontSize: 12, attributionLogo: false },
         grid: { vertLines: { color: p.grid }, horzLines: { color: p.grid } },
         rightPriceScale: { borderColor: p.border },
@@ -124,7 +103,7 @@ function boot() {
     const status = document.querySelector<HTMLOutputElement>('#rendererStatus');
     const query = params.get('renderer');
     const renderer: ChartRenderer = query === 'webgpu' || query === 'webgl2' || query === 'canvas' ? query : 'auto';
-    const palette = THEMES[themeName];
+    const palette = ChartExamples.palette();
     const options = { ...chartTheme(palette), renderer };
     const initialType = allChartTypes.find(type => type === params.get('type')) ?? ChartType.Candle;
     const widget = document.body.hasAttribute('data-chart-widget') ? createDemoChart(container, {
@@ -270,7 +249,7 @@ function boot() {
     }
     const { ui } = view;
     const { engine, legend } = ui;
-    engine.subscribeChange(() => { if (themeName !== 'dark') applyTheme(); });
+    engine.subscribeChange(() => { if (document.documentElement.dataset.bsTheme !== 'dark') applyTheme(); });
     if (classic && SSChart.createSeriesMarkers && S.markers) {
         const markers = S.markers.map((marker: { text: string }) => ({ ...marker, text: t(marker.text) }));
         SSChart.createSeriesMarkers(view.series, markers);
@@ -294,11 +273,8 @@ function boot() {
         });
     });
 
-    // Theme toggle: flips the page chrome (terminal.css [data-bs-theme] vars) and
-    // re-colours every chart canvas — main chart + candle series + all sub-panes.
     function applyTheme() {
-        const p = THEMES[themeName];
-        themeChrome();
+        const p = ChartExamples.palette();
         // One engine option bag goes to the main chart and to every sub-pane adapter, each
         // reading only the keys it owns. The annotation sits on the variable, not on
         // chartTheme's return, so keys the engine ignores stay in the literal untouched.
@@ -311,12 +287,7 @@ function boot() {
             if (pane) pane.applyOptions(opts);
         });
     }
-    const themeBtn = document.getElementById('themeBtn');
-    if (themeBtn) themeBtn.addEventListener('click', () => {
-        themeName = themeName === 'dark' ? 'light' : 'dark';
-        applyTheme();
-        if (showcase) localStorage.setItem('sschart.demo.theme', themeName);
-    });
+    document.addEventListener('chart-theme', applyTheme);
 
     // Use the same editable studies as the picker. Each preset starts from a clean chart.
     if (classic) {
@@ -352,7 +323,7 @@ function boot() {
         engine.subscribeChange(describe);
         describe();
     }
-    if (studies) {
+    if (studies || classic) {
         // The catalog's bright defaults target a black chart. Keep the preset
         // readable on white, without overriding any subsequent user edits.
         const colors: Record<string, string[]> = {
@@ -422,8 +393,8 @@ function boot() {
     (function orderLineDemo() {
         const fmt = (p: number) => p.toFixed(2);
         const snap = (p: number) => Math.round(p * 100) / 100;
-        const BUY = '#00c853';
-        const SELL = '#ff3d57';
+        const BUY = palette.up;
+        const SELL = palette.down;
 
         type RestingOrder = { price: number; side: string; color: string };
         const orders = new Set<RestingOrder>();

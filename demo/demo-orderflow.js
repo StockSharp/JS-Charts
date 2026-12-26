@@ -15,12 +15,7 @@
     var chart = SSChart.createChart(Demo.el('chart'), Demo.chartTheme(pal, { mode: 'ordinal' }));
     var exactBars = Demo.genExactBars(90, { tickSize: TICK, step: 300, seed: 1234 });
     var sessionSize = 18;
-    var tpoBars = exactBars.map(function (bar, index) {
-        return {
-            time: bar.time, open: bar.open, high: bar.high, low: bar.low, close: bar.close,
-            sessionId: 'S' + Math.floor(index / sessionSize),
-        };
-    });
+    var tpoBars = Demo.tpoSessions(exactBars, sessionSize);
 
     var current = [];   // series instances for the active mode
 

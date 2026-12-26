@@ -159,7 +159,7 @@ export function mountDrawingTools(
         } else if (active) {
             const progress = active.type === t.Polyline
                 ? String(active.points.length) : `${active.points.length}/${active.maximumPoints}`;
-            message = `${progress} · Place a point`;
+            message = `${engine.getDrawingDefinition(active.type)!.name} · ${progress}`;
         } else if (current) {
             message = `${engine.getDrawingDefinition(current.type)!.name} · Drag any handle`;
         } else if (count) {
